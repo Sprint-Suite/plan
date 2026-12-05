@@ -124,14 +124,26 @@ savedBox.addEventListener("change", () => {
 });
 offerSavedBoard();
 syncButton();
-mountTurnstile("#turnstile-widget", {
-  onToken: (token) => {
-    turnstileToken = token;
-    syncButton();
-  },
-  onExpired: () => {
-    turnstileToken = null;
-    syncButton();
-  },
-  onUnavailable: showVerifyUnavailable,
-}).then((w) => { widget = w; }).catch(showVerifyUnavailable);
+
+/**
+ * Turnstile loads on the first interaction with the form, not on page load, so
+ * a token is issued only to someone about to create a plan (Cloudflare flags a
+ * widget whose tokens are mostly never verified).
+ */
+function startVerify() {
+  form.removeEventListener("focusin", startVerify);
+  form.removeEventListener("pointerdown", startVerify);
+  mountTurnstile("#turnstile-widget", {
+    onToken: (token) => {
+      turnstileToken = token;
+      syncButton();
+    },
+    onExpired: () => {
+      turnstileToken = null;
+      syncButton();
+    },
+    onUnavailable: showVerifyUnavailable,
+  }).then((w) => { widget = w; }).catch(showVerifyUnavailable);
+}
+form.addEventListener("focusin", startVerify);
+form.addEventListener("pointerdown", startVerify);
