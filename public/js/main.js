@@ -9,6 +9,7 @@
 import { showConnectionLost } from "./room-gate.js";
 import { bootPlan } from "./board-boot.js";
 import { toBoardFraction, fromBoardFraction, reconcileCursors } from "./cursors.js";
+import { renderTeam } from "./team.js";
 import {
   setStartDate,
   setDurationMonths,
@@ -43,7 +44,7 @@ function roomNackMessage(/** @type {string} */ reason) {
  */
 const presenceById = new Map();
 
-/** Track presence for the cursor overlay. Runs whether or not a Team panel exists. */
+/** Track presence for the cursor overlay, then show it in the Team panel. */
 function renderPresence(/** @type {Array<{ id: string, name: string, colour?: string }>} */ participants) {
   presenceById.clear();
   for (const p of participants) if (p.colour) presenceById.set(p.id, { name: p.name, colour: p.colour });
@@ -51,6 +52,8 @@ function renderPresence(/** @type {Array<{ id: string, name: string, colour?: st
   for (const id of reconcileCursors([...drawnCursors.keys()], participants.map((p) => p.id))) {
     removeCursor(id);
   }
+  const team = document.getElementById("team");
+  if (team) renderTeam(team, participants);
 }
 
 // --- The live-cursor overlay ------------------------------------------------
