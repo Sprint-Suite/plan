@@ -78,6 +78,20 @@ test("a facilitator secret alongside a participant token promotes that participa
   assert.equal(participantCount(db, plan.planId), 1);
 });
 
+test("a promotion by Facilitator link reaches the participant's other open sockets with the team link", async () => {
+  const { wsUrl, plan } = await boot();
+  const first = await joined(join(wsUrl, teamHello(plan, "Ann")));
+  const other = await joined(join(wsUrl, teamHello(plan, "Bob")));
+  const token = first.welcome.participantToken;
+  const promoted = await joined(join(wsUrl, { planId: plan.planId, participantToken: token, facilitatorSecret: plan.facilitatorSecret }));
+  assert.deepEqual(await first.next("role"), { type: "role", isFacilitator: true, teamLink: `/plan/${plan.planId}#t=${plan.teamSecret}` });
+  await joined(join(wsUrl, { planId: plan.planId, participantToken: token, facilitatorSecret: plan.facilitatorSecret }));
+  await until(() => promoted.frames.filter((/** @type {any} */ f) => f.type === "presence").length >= 2);
+  assert.equal(promoted.frames.some((/** @type {any} */ f) => f.type === "role"), false, "an existing Facilitator is not re-announced");
+  assert.equal(first.frames.filter((/** @type {any} */ f) => f.type === "role").length, 1);
+  assert.equal(other.frames.some((/** @type {any} */ f) => f.type === "role"), false);
+});
+
 test("wrong secret, unknown plan and malformed hello all refuse not_found", async () => {
   const { db, wsUrl, plan } = await boot();
   const cases = [

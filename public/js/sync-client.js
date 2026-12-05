@@ -88,7 +88,10 @@ function messageHandlers(s, cb) {
     nack: (msg) => cb.onNack(msg.reason),
     presence: (msg) => cb.onPresence(msg.participants),
     cursor: (msg) => cb.onCursor(msg),
-    role: (msg) => cb.onRole(msg.isFacilitator === true),
+    role: (msg) => {
+      cb.onRole(msg.isFacilitator === true);
+      if (msg.isFacilitator === true && typeof msg.teamLink === "string") cb.onTeamLink(msg.teamLink);
+    },
     teamLink: (msg) => cb.onTeamLink(msg.link),
     commandResult: (msg) => {
       const { type: _t, reqId, ...result } = msg;

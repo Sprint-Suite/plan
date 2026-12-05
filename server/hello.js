@@ -11,7 +11,7 @@ import { newSecret, hashSecret, matchesHash } from "./secrets.js";
 
 /**
  * @typedef {{ type: "hello", planId: string, name?: string, participantToken?: string, teamSecret?: string, facilitatorSecret?: string }} HelloMsg
- * @typedef {{ ok: true, participantId: string, name: string, isFacilitator: boolean, participantToken?: string } | { ok: false, reason: "not_found" | "full" | "expired" }} Admission
+ * @typedef {{ ok: true, participantId: string, name: string, isFacilitator: boolean, participantToken?: string, promoted?: boolean } | { ok: false, reason: "not_found" | "full" | "expired" }} Admission
  */
 
 const PLAN_ID = /^[A-Za-z0-9_-]{22}$/;
@@ -100,8 +100,9 @@ function admit(db, msg, now, limits) {
   const participant = checkCredentials(db, msg, meta);
   if (participant === false) return NOT_FOUND;
   if (participant === null) return createParticipant(db, msg, now, limits.maxParticipantsPerPlan);
-  if (msg.facilitatorSecret !== undefined) promoteToFacilitator(db, participant.id);
-  return { ok: true, participantId: participant.id, name: participant.name, isFacilitator: isFacilitator(db, participant.id, meta.id) };
+  const promoted = msg.facilitatorSecret !== undefined && !isFacilitator(db, participant.id, meta.id);
+  if (promoted) promoteToFacilitator(db, participant.id);
+  return { ok: true, participantId: participant.id, name: participant.name, isFacilitator: promoted || isFacilitator(db, participant.id, meta.id), promoted };
 }
 
 /**

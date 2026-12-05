@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // @ts-check
 // Read-only pre-deploy audit: checks every stored plan against the current
-// document contract. Prints one line per room (id + verdict, never content).
+// document contract. Prints one line per plan (id + verdict, never content).
 // Exit 0 when every plan is valid or migrates cleanly; 1 otherwise.
 //
 // Usage: node bin/audit-plans.mjs [/var/www/plan/data/plans.db]

@@ -186,6 +186,16 @@ test("sends hello first and routes welcome, refused, closed, role and teamLink t
   ]);
 });
 
+test("a role:true frame grants the role and hands over its team link", () => {
+  const t = fakeTransport();
+  const seen = /** @type {any[]} */ ([]);
+  createRoomStore({ transport: t, hello: HELLO, onRole: (v) => seen.push(["role", v]), onTeamLink: (v) => seen.push(["teamLink", v]) });
+  t.open();
+  t.receive({ type: "welcome", participantId: "P1", isFacilitator: false });
+  t.receive({ type: "role", isFacilitator: true, teamLink: "/plan/x#t=y" });
+  assert.deepEqual(seen, [["role", true], ["teamLink", "/plan/x#t=y"]]);
+});
+
 test("a refused hello does not report a lost connection", () => {
   const t = fakeTransport();
   let disconnects = 0;

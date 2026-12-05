@@ -141,6 +141,13 @@ function admitAndEnter(ctx, ws, msg, slot) {
   enterRoom(ctx, ws, msg.planId, result, slot);
 }
 
+/** A participant promoted by a Facilitator link gains the controls on its other open sockets too. @param {any} hub @param {any} ws @param {string} planId @param {any} welcome */
+function announcePromotion(hub, ws, planId, welcome) {
+  for (const s of hub.membersOf(planId, ws.meta.participantId)) {
+    if (s !== ws) hub.send(s, { type: "role", isFacilitator: true, teamLink: welcome.teamLink });
+  }
+}
+
 /**
  * Everything that can fail runs before attach; a failure there terminates the
  * socket with the reservation still held. A throw after attach detaches it.
@@ -162,6 +169,7 @@ function enterRoom(ctx, ws, planId, admitted, slot) {
   slot.entered = true;
   try {
     hub.send(ws, welcome);
+    if (admitted.promoted) announcePromotion(hub, ws, planId, welcome);
     onConnection(ctx, ws, room);
   } catch (e) {
     hub.detach(planId, ws);

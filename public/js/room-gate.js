@@ -23,6 +23,7 @@ export function promptForName(heading = "Join the plan") {
     const input = /** @type {HTMLInputElement} */ (el("input", "input"));
     input.type = "text";
     input.placeholder = "e.g. Dave";
+    input.maxLength = 40; // the server's maxNameLength
     input.setAttribute("aria-label", "Your name");
     field.append(input);
     content.append(field);
