@@ -8,5 +8,6 @@ export function clientAddress(req) {
   const peer = req.socket.remoteAddress ?? "";
   const real = req.headers["x-real-ip"];
   const loopback = peer === "127.0.0.1" || peer === "::1";
-  return loopback && typeof real === "string" && real !== "" ? real : peer;
+  const single = typeof real === "string" && real !== "" && !real.includes(",");
+  return loopback && single ? real : peer;
 }

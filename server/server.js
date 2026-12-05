@@ -15,7 +15,7 @@ import express from "express";
 import { WebSocketServer } from "ws";
 
 import { loadPlanMeta, createPlan } from "./db.js";
-import { newSecret, newPlanId, hashSecret } from "./secrets.js";
+import { newSecret, hashSecret } from "./secrets.js";
 import { makeSecurityHeaders } from "./middleware/securityHeaders.js";
 import { applyOp } from "./rooms.js";
 import { createAuthProvider } from "./auth.js";

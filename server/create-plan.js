@@ -62,6 +62,18 @@ export function mountCreatePlan(app, { db, limits, verifyTurnstile, siteKey, now
 
   app.get("/api/config", (/** @type {any} */ _req, /** @type {any} */ res) => res.json({ turnstileSiteKey: siteKey }));
 
+  /** Runs the verifier under the concurrency ceiling; a throw counts as unavailable. */
+  const verify = async (/** @type {string} */ token, /** @type {string} */ address) => {
+    verifying++;
+    try {
+      return await verifyTurnstile(token, address);
+    } catch {
+      return /** @type {import("./turnstile.js").TurnstileResult} */ ({ ok: false, reason: "unavailable" });
+    } finally {
+      verifying--;
+    }
+  };
+
   /** @type {(req: any, res: any) => Promise<any>} */
   const handle = async (req, res) => {
     const input = readBody(req.body, limits);
@@ -71,22 +83,12 @@ export function mountCreatePlan(app, { db, limits, verifyTurnstile, siteKey, now
     if (countPlans(db) >= limits.maxLivePlans) return res.status(503).json({ error: "at_capacity" });
     if (verifying >= limits.maxConcurrentTurnstile) return res.status(503).json({ error: "busy" });
 
-    verifying++;
-    /** @type {import("./turnstile.js").TurnstileResult} */
-    let verdict;
-    try {
-      verdict = await verifyTurnstile(input.turnstileToken, address);
-    } catch {
-      verdict = { ok: false, reason: "unavailable" };
-    } finally {
-      verifying--;
-    }
+    const verdict = await verify(input.turnstileToken, address);
     if (!verdict.ok) {
       return verdict.reason === "rejected"
         ? res.status(403).json({ error: "turnstile_rejected" })
         : res.status(503).json({ error: "turnstile_unavailable" });
     }
-
     const doc = initialDoc(input.plan, input.planName, Date.now());
     if (!doc.ok) return res.status(400).json({ error: "invalid_plan" });
     if (Buffer.byteLength(JSON.stringify(doc.plan), "utf8") > limits.maxDocBytes) return res.status(413).json({ error: "too_large" });
@@ -97,7 +99,13 @@ export function mountCreatePlan(app, { db, limits, verifyTurnstile, siteKey, now
     return res.status(201).json(created);
   };
 
-  app.post("/api/plans", express.json({ limit: limits.maxCreateBodyBytes }), handle, bodyErrors);
+  /** Any throw becomes a bare 500; the error is logged by name only, never its message. */
+  const guarded = (/** @type {any} */ req, /** @type {any} */ res) => handle(req, res).catch((/** @type {any} */ e) => {
+    console.error("plan creation failed:", e?.name ?? "Error");
+    if (!res.headersSent) res.status(500).json({ error: "internal" });
+  });
+
+  app.post("/api/plans", express.json({ limit: limits.maxCreateBodyBytes }), guarded, bodyErrors);
 }
 
 /** Persist the plan and its facilitator atomically; returns the secrets once. */

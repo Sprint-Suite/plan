@@ -174,9 +174,10 @@ test("concurrent verifications beyond the ceiling -> 503 busy", async () => {
   reset();
   /** @type {(v: any) => void} */ let release = () => {};
   const gate = new Promise((r) => { release = r; });
-  const { base } = await boot({ verifyTurnstile: async () => { await gate; return { ok: true }; }, limits: { maxConcurrentTurnstile: 1 } });
+  let entered = false;
+  const { base } = await boot({ verifyTurnstile: async () => { entered = true; await gate; return { ok: true }; }, limits: { maxConcurrentTurnstile: 1 } });
   const first = post(base, valid);
-  await new Promise((r) => setTimeout(r, 50));
+  for (let i = 0; i < 100 && !entered; i++) await new Promise((r) => setTimeout(r, 10));
   const second = await post(base, valid);
   assert.deepEqual([second.status, second.json.error], [503, "busy"]);
   release(null);
@@ -190,6 +191,7 @@ test("x-real-ip is trusted only from loopback", () => {
   assert.equal(clientAddress(req("10.0.0.5", "9.9.9.9")), "10.0.0.5");
   assert.equal(clientAddress(req("127.0.0.1", undefined)), "127.0.0.1");
   assert.equal(clientAddress(req("127.0.0.1", ["1.1.1.1", "2.2.2.2"])), "127.0.0.1");
+  assert.equal(clientAddress(req("127.0.0.1", "1.1.1.1, 2.2.2.2")), "127.0.0.1");
 });
 
 test("a body over the limit -> 413 before turnstile", async () => {
@@ -220,4 +222,15 @@ test("GET /api/config returns the site key", async () => {
   const { base } = await boot();
   const res = await fetch(`${base}/api/config`);
   assert.deepEqual(await res.json(), { turnstileSiteKey: "site-key-1" });
+});
+
+test("a storage failure after verification -> 500 internal, no secrets or messages, server stays up", async () => {
+  reset();
+  const { db, base } = await boot();
+  db.prepare("DROP TABLE participants").run();
+  const res = await fetch(`${base}/api/plans`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(valid) });
+  const text = await res.text();
+  assert.equal(res.status, 500);
+  assert.deepEqual(JSON.parse(text), { error: "internal" });
+  assert.equal((await fetch(`${base}/api/config`)).status, 200);
 });
