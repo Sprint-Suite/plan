@@ -5,7 +5,7 @@
  *   2. The process-wide upgrade bucket and the pending ceiling (503).
  *   3. The unauthenticated-socket caps, per client address and global (503).
  *   4. The handshake; the first frame must then be a hello within helloTimeoutMs.
- *   5. admitHello, then a capacity reservation, then the room.
+ *   5. A capacity reservation, then admitHello, then the room.
  * An unauthenticated slot is held from step 3 until admission or close.
  */
 
@@ -86,35 +86,55 @@ function awaitHello(/** @type {any} */ ctx, /** @type {any} */ ws, /** @type {()
   });
 }
 
-/** @param {any} ctx @param {any} ws @param {string} raw @param {() => void} release */
+/**
+ * The hub slot is reserved before admission, so a busy room refuses before a
+ * participant row can be created; every path that does not enter releases it.
+ * @param {any} ctx @param {any} ws @param {string} raw @param {() => void} release
+ */
 function onHello(ctx, ws, raw, release) {
-  const { db, hub, limits } = ctx;
+  const { hub, limits } = ctx;
   const msg = parseHello(raw, limits);
   if (!msg) return refuseHello(hub, ws, "not_found");
-  const result = admitHello(db, msg, { now: Date.now(), limits });
-  if (!result.ok) {
-    if (result.reason === "expired") closeExpiredPlan(ctx, msg.planId);
-    return refuseHello(hub, ws, result.reason === "expired" ? "not_found" : result.reason);
-  }
   if (!hub.reserve(msg.planId)) return refuseHello(hub, ws, "busy");
-  if (!enterRoom(ctx, ws, msg.planId, result)) return;
-  release();
+  let entered = false;
+  try {
+    entered = admitAndEnter(ctx, ws, msg);
+  } finally {
+    if (!entered) hub.release(msg.planId);
+  }
+  if (entered) release();
 }
 
-/** Attach to the room and send welcome, state and presence; false if the plan cannot be loaded. */
-function enterRoom(/** @type {any} */ ctx, /** @type {any} */ ws, /** @type {string} */ planId, /** @type {any} */ admitted) {
+/** @param {any} ctx @param {any} ws @param {import("./hello.js").HelloMsg} msg @returns {boolean} entered */
+function admitAndEnter(ctx, ws, msg) {
+  const result = admitHello(ctx.db, msg, { now: Date.now(), limits: ctx.limits });
+  if (!result.ok) {
+    if (result.reason === "expired") closeExpiredPlan(ctx, msg.planId);
+    refuseHello(ctx.hub, ws, result.reason === "expired" ? "not_found" : result.reason);
+    return false;
+  }
+  return enterRoom(ctx, ws, msg.planId, result);
+}
+
+/**
+ * Everything that can fail runs before attach, so a failure never leaves a
+ * socket in the hub. Returns false (socket terminated) if the plan cannot be loaded.
+ * @param {any} ctx @param {any} ws @param {string} planId @param {any} admitted
+ */
+function enterRoom(ctx, ws, planId, admitted) {
   const { db, hub } = ctx;
   let room;
+  let welcome;
   try {
+    welcome = welcomeFrame(db, planId, admitted);
+    ws.meta = participantMeta(ctx, planId, admitted, ws);
     room = hub.attach(planId, ws);
   } catch (e) {
-    console.error(`plan ${planId} could not be loaded:`, e instanceof Error ? e.message : e);
-    hub.release(planId);
+    console.error(`plan ${planId} could not be entered:`, e instanceof Error ? e.message : e);
     ws.terminate();
     return false;
   }
-  ws.meta = participantMeta(ctx, planId, admitted, ws);
-  hub.send(ws, welcomeFrame(db, planId, admitted));
+  hub.send(ws, welcome);
   onConnection(ctx, ws, room);
   return true;
 }

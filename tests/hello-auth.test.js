@@ -208,6 +208,44 @@ test("a room at its socket cap refuses busy", async () => {
   await assert.rejects(join(wsUrl, { planId: plan.planId, participantToken: first.welcome.participantToken }), { refused: "busy" });
 });
 
+test("at the socket cap, repeated new joiners are refused busy without creating rows", async () => {
+  const { db, wsUrl, plan } = await boot({ limits: { maxRoomSockets: 1 } });
+  await joined(join(wsUrl, teamHello(plan, "Ann")));
+  for (let i = 0; i < 5; i++) await assert.rejects(join(wsUrl, teamHello(plan, `Bob${i}`)), { refused: "busy" });
+  assert.equal(participantCount(db, plan.planId), 1);
+});
+
+test("a refused hello gives back its reserved slot", async () => {
+  const { wsUrl, plan } = await boot({ limits: { maxRoomSockets: 1 } });
+  for (let i = 0; i < 3; i++) await assert.rejects(join(wsUrl, { ...teamHello(plan, "Mal"), teamSecret: newSecret() }), { refused: "not_found" });
+  await joined(join(wsUrl, teamHello(plan, "Ann")));
+});
+
+test("a participant token from another plan is refused and creates nothing", async () => {
+  const { db, wsUrl, plan } = await boot();
+  const other = seedPlan(db);
+  const a = await joined(join(wsUrl, teamHello(plan, "Ann")));
+  await assert.rejects(join(wsUrl, { planId: other.planId, participantToken: a.welcome.participantToken }), { refused: "not_found" });
+  assert.equal(participantCount(db, other.planId), 0);
+});
+
+test("a valid token with a wrong facilitator secret is refused and not promoted", async () => {
+  const { db, wsUrl, plan } = await boot();
+  const a = await joined(join(wsUrl, teamHello(plan, "Ann")));
+  const hello = { planId: plan.planId, participantToken: a.welcome.participantToken, facilitatorSecret: newSecret() };
+  await assert.rejects(join(wsUrl, hello), { refused: "not_found" });
+  assert.equal(isFacilitator(db, a.welcome.participantId, plan.planId), false);
+});
+
+test("a join that fails to load its plan leaves no socket or slot behind", async () => {
+  const { db, server, wsUrl, plan } = await boot({ limits: { maxTotalSockets: 1 } });
+  const corrupt = seedPlan(db);
+  db.prepare("UPDATE plans SET plan_json = '{' WHERE id = ?").run(corrupt.planId);
+  await assert.rejects(join(wsUrl, teamHello(corrupt, "Ann")));
+  assert.equal(server.socketCount(corrupt.planId), 0);
+  await joined(join(wsUrl, teamHello(plan, "Ann")));
+});
+
 test("an expired plan is refused not_found at admission", async () => {
   const { db, wsUrl, plan } = await boot();
   db.prepare("UPDATE plans SET last_edit_at = ? WHERE id = ?").run(Date.now() - LIMITS.planIdleMs - 1000, plan.planId);
