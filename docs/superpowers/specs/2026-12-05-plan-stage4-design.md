@@ -105,7 +105,7 @@ Retro's landing structure, top to bottom:
   2. *Share one link*: "Your team joins from the link and edits the same board
      live. No account, no install."
   3. *Plan what fits*: "Drag stories into sprints. Each sprint shows its load,
-     and over-commitment is flagged straight away." 
+     and over-commitment is flagged straight away."
 - **What is a sprint plan?:** two paragraphs (what it is; free and private,
   30-day deletion, Facilitator can close, exports md/html/csv/Confluence).
 - **More free tools** band (below).
