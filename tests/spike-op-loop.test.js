@@ -207,12 +207,33 @@ test("vocabulary guard: an excluded op type is rejected, never applied", () => {
   const { db, cleanup } = freshDb();
   try {
     const room = seedRoom(db, seedDoc([addStory("S1")]));
-    for (const type of ["SET_VELOCITY", "NEW_PLAN", "LOAD_PLAN", "BOGUS"]) {
+    for (const type of ["NEW_PLAN", "LOAD_PLAN", "BOGUS"]) {
       const r = applyOp(db, room, { type, payload: {}, baseVersion: room.version }, LIMITS, CLOCK);
       assert.equal(r.ok, false, `${type} must be rejected`);
       assert.match(r.reason, /not allowed/);
     }
     assert.equal(validatePlan(loadPlan(db, "acme-q3").doc).ok, true);
+  } finally { cleanup(); }
+});
+
+test("settings ops are allowed: each regenerates a valid plan; an out-of-range value is rejected", () => {
+  const { db, cleanup } = freshDb();
+  try {
+    const room = seedRoom(db, seedDoc([addStory("S1")]));
+    const ops = [
+      ["SET_VELOCITY", 31], ["SET_BUFFER_PCT", 15], ["SET_SPRINT_WEEKS", 3],
+      ["SET_DURATION_MONTHS", 2], ["SET_START_DATE", "2026-02-02"],
+    ];
+    for (const [type, payload] of ops) {
+      const r = applyOp(db, room, { type, payload }, LIMITS, CLOCK);
+      assert.equal(r.ok, true, `${type} must be applied`);
+    }
+    const saved = loadPlan(db, "acme-q3").doc;
+    assert.deepEqual(saved.settings, { ...saved.settings, velocity: 31, bufferPct: 15, sprintWeeks: 3, durationMonths: 2, startDate: "2026-02-02" });
+    assert.equal(validatePlan(saved).ok, true);
+    const bad = applyOp(db, room, { type: "SET_VELOCITY", payload: 0 }, LIMITS, CLOCK);
+    assert.equal(bad.ok, false);
+    assert.match(bad.reason, /velocity/);
   } finally { cleanup(); }
 });
 

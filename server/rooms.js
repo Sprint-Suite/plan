@@ -1,16 +1,8 @@
 // @ts-check
 /**
- * Phase 2 spike — the authoritative op loop (PROPOSE §7, the load-bearing seam).
- *
- * The whole conflict model lives in applyOp:
- *   1. allow-list the op TYPE (11 wire ops; excluded types never reach reduce),
- *   2. version-gate EDIT_STORY (reject if written against a stale version),
- *   3. apply via plan's EXISTING pure reducer (imported, never re-implemented),
- *   4. guard with plan's EXISTING validatePlan,
- *   5. commit transactionally BEFORE the caller acks/broadcasts.
- *
- * Everything other than the EDIT_STORY gate converges under arrival order +
- * validatePlan; that is the entire net-new rule the spike adds.
+ * The authoritative op loop. applyOp allow-lists the op type, applies it with
+ * the shared pure reducer, guards the result with validatePlan, and commits
+ * before the caller acks or broadcasts.
  */
 
 import { reduce } from "../public/js/store.js";
@@ -18,19 +10,17 @@ import { validatePlan } from "../public/js/plan-io.js";
 import { commitPlan } from "./db.js";
 
 /**
- * The 11 wire ops. All serialise safely under arrival order + validatePlan; EDIT_STORY
- * is a field-delta merged against the latest story (MP3), so it needs no version gate.
+ * The wire ops. Each serialises safely under arrival order + validatePlan.
+ * Settings ops regenerate the sprints; validatePlan checks the ranges and that
+ * the sprints equal what the settings generate. EDIT_STORY is a field delta
+ * merged against the latest story, so it needs no version gate.
  */
 const ALLOWED = new Set([
   "ADD_EPIC", "EDIT_EPIC", "DELETE_EPIC",
   "ADD_STORY", "EDIT_STORY", "DELETE_STORY", "MOVE_STORY",
   "LINK_DEP", "UNLINK_DEP",
-  // phase2-build4 #10: the room name IS the plan title, edited live in a room.
-  "SET_PLAN_TITLE",
-  // phase2-build6: mark a story a stretch goal — a whole-payload data op that
-  // records intent without touching capacity (the honesty invariant lives in the
-  // selectors, not here).
-  "SET_STORY_STRETCH",
+  "SET_PLAN_TITLE", "SET_STORY_STRETCH",
+  "SET_START_DATE", "SET_DURATION_MONTHS", "SET_SPRINT_WEEKS", "SET_VELOCITY", "SET_BUFFER_PCT",
 ]);
 
 /** @typedef {{ ok: true, version: number, op: { type: string, payload: any } } | { ok: false, reason: string } | { ok: false, closed: true, reason: "closed" }} OpResult */
@@ -105,7 +95,7 @@ export function applyOp(db, room, { type, payload }, limits, clock) {
     // durable BEFORE ack/broadcast
     if (commitPlan(db, room.id, next, newVersion, clock) === "gone") return { ok: false, closed: true, reason: "closed" };
   } catch (e) {
-    console.error(`commit failed for room ${room.id}:`, e);
+    console.error(`commit failed for plan ${room.id}:`, e instanceof Error ? e.message : e);
     return { ok: false, reason: "could not save the change" };
   }
   room.doc = next;
