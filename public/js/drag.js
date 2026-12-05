@@ -33,7 +33,7 @@ export function isDragging() {
  * (Re)build the dragula instance over the CURRENT board + backlog containers.
  * render() rebuilds the DOM on every change, so this must run after each render;
  * it destroys the prior drake first to avoid leaking listeners on dead nodes.
- * @param {import("./store.js").createStore extends (...a: any) => infer S ? S : any} store
+ * @param {import("./store.js").Store} store
  */
 export function setupDrag(store) {
   const dragula = /** @type {any} */ (window).dragula;

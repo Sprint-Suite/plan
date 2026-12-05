@@ -1,9 +1,9 @@
 // @ts-check
 /**
- * The single store. State is plain data; every change goes through `reduce`, a
- * pure function over (state, action). `createStore` adds subscribe/notify and
- * is the only stateful piece. This is the multiplayer-insurance pattern: a sync
- * layer is additive (intercept dispatch / replay actions), not a rewrite.
+ * The plan reducer. State is plain data; every change goes through `reduce`, a
+ * pure function over (state, action). The server applies it to the
+ * authoritative document and each client applies it to the ops the server
+ * broadcasts (sync-client.js).
  */
 
 import { ActionTypes } from "./actions.js";
@@ -18,6 +18,9 @@ import { PALETTE } from "./epic-palette.js";
  * @typedef {{ id: string, title: string, summary: string, points: number, epicId: string | null, stretch?: boolean }} Story
  *
  * @typedef {{ id: string, blockerId: string, blockedId: string }} Dep
+ *
+ * @typedef {{ getState: () => PlanState, dispatch: (action: { type: string, payload?: any }) => void, subscribe: (fn: (s: PlanState) => void) => () => void }} Store
+ *   the interface the view modules use; sync-client.js's room store provides it
  * @typedef {Object} PlanState
  * @property {{ title: string | null, schemaVersion: number }} meta
  * @property {import("./plan-maths.js").PlanSettings} settings
@@ -199,10 +202,6 @@ export function reduce(state, action) {
       return applySettings(state, { bufferPct: action.payload });
     case ActionTypes.SET_PLAN_TITLE:
       return { ...state, meta: { ...state.meta, title: action.payload }, lastReturnedStoryIds: [] };
-    case ActionTypes.NEW_PLAN:
-      return createInitialState(action.payload);
-    case ActionTypes.LOAD_PLAN:
-      return action.payload;
 
     // --- Brief 2: epics and stories ---------------------------------------
     case ActionTypes.ADD_EPIC: {
@@ -277,26 +276,4 @@ export function reduce(state, action) {
     default:
       throw new Error(`unknown action: ${action.type}`);
   }
-}
-
-/**
- * @param {PlanState} initialState
- * @returns {{ getState: () => PlanState, dispatch: (action: { type: string, payload?: any }) => void, subscribe: (fn: (s: PlanState) => void) => () => void }}
- */
-export function createStore(initialState) {
-  let state = initialState;
-  /** @type {Set<(s: PlanState) => void>} */
-  const subscribers = new Set();
-
-  return {
-    getState: () => state,
-    dispatch(action) {
-      state = reduce(state, action);
-      for (const fn of subscribers) fn(state);
-    },
-    subscribe(fn) {
-      subscribers.add(fn);
-      return () => subscribers.delete(fn);
-    },
-  };
 }

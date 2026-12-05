@@ -1,8 +1,8 @@
-# sprintplan multiplayer rooms service (MP6) — install at
+# Sprint Plan server (HTTP API + plan websocket) — install at
 # /etc/systemd/system/sprintplan-rooms.service on the live box.
-# Mirrors the suite-hub unit pattern. Set User to match suite-hub's deploy user.
+# User must own /var/www/plan and its data directory.
 [Unit]
-Description=sprintplan multiplayer rooms service (ws + better-sqlite3)
+Description=Sprint Plan server (ws + better-sqlite3)
 After=network.target
 
 [Service]

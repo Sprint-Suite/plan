@@ -36,7 +36,7 @@ export function sprintPlacedPoints(state, sprintIndex) {
 }
 
 /**
- * Derived numbers for the resume card (Brief 6, Screen 3). months is the
+ * Derived plan numbers for the exports. months is the
  * SETTINGS duration (not the sprint count); sprints is the GENERATED count;
  * stories is ALL stories (backlog + placed); placedPoints is PLACED only
  * (backlog excluded), summed via sprintPlacedPoints so the points authority is

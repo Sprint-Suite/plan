@@ -1,7 +1,7 @@
 // @ts-check
 /**
- * The v3 plan document contract: the single load boundary for restore, file
- * import, room import and every server-applied op. Total — returns a reason for
+ * The v3 plan document contract: the single load boundary for file import,
+ * plan creation and every server-applied op. Total — returns a reason for
  * any input instead of throwing — and uses own-property lookups only, so an
  * inherited key ("constructor", "toString") is never mistaken for an id.
  * Expects a migrated plan; migratePlan owns the version verdict.

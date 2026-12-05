@@ -2,11 +2,10 @@
 // server/middleware/securityHeaders.js
 // Pure, static HTTP security headers set on every response of the proxied rooms
 // service. Mounted EARLY in server/server.js (before routes + static) so it
-// covers static assets, the ws-upgrade origin, and error responses too. Mirrors
-// the suite hub's makeSecurityHeaders (see /var/www/suite/hub/middleware/
-// securityHeaders.js). connect-src includes wss:/ws: because the rooms service
-// is a WebSocket origin. The static front door (DocumentRoot public/) gets the
-// same headers at the Apache layer — see deploy/sprintplan.uk.conf.
+// covers static assets, the ws-upgrade origin, and error responses too.
+// connect-src includes wss:/ws: because the rooms service is a WebSocket origin.
+// The static front door (DocumentRoot public/) gets the same headers at the
+// Apache layer — see deploy/sprintplan.uk.conf.
 
 const TURNSTILE_ORIGIN = "https://challenges.cloudflare.com";
 

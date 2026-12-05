@@ -16,7 +16,7 @@ import { depsForStory, pickableDepTargets, locationLabel, storyLocation } from "
 const FIB = [1, 2, 3, 5, 8, 13, 21];
 
 /**
- * @param {ReturnType<import("./store.js").createStore>} store
+ * @param {import("./store.js").Store} store
  * @param {{ storyId?: string, epicId?: string | null }} [opts]
  */
 export function openCardEditor(store, opts = {}) {
@@ -67,9 +67,8 @@ export function openCardEditor(store, opts = {}) {
   epicField.append(newEpicWrap);
   content.append(epicField);
 
-  // A room-created epic isn't in state until the server echoes it (pessimistic
-  // store). Record the id to select; syncFromState selects it once it lands.
-  // Locally the echo is synchronous, so selection still feels instant (R4).
+  // A new epic isn't in state until the server echoes it. Record the id to
+  // select; syncFromState selects it once it lands.
   /** @type {string | null} */
   let pendingEpicSelect = null;
 
@@ -175,10 +174,10 @@ export function openCardEditor(store, opts = {}) {
   right.append(cancel, save);
   footer.append(right);
 
-  // React to store NOTIFICATIONS, never to the return of dispatch (R1): one
-  // handler keeps the epic select and the dependency rows in step under both the
-  // synchronous local store and the pessimistic room store. The view cannot tell
-  // which it holds. Torn down on modal close (R5) so reopening never stacks subs.
+  // React to store NOTIFICATIONS, never to the return of dispatch: the room store
+  // is pessimistic, so state changes only when the server echoes the op. One
+  // handler keeps the epic select and the dependency rows in step. Torn down on
+  // modal close so reopening never stacks subscriptions.
   function syncFromState() {
     const epicArrived = pendingEpicSelect != null && store.getState().epics[pendingEpicSelect];
     refreshEpicOptions(epicArrived ? pendingEpicSelect : epicSelect.value || null);
@@ -237,10 +236,9 @@ export function openCardEditor(store, opts = {}) {
  * "This blocks..." / "This needs..." open an inline picker grouped by location;
  * selecting dispatches LINK_DEP. The rows re-render from the caller's store
  * subscription (syncFromState), never from a synchronous read after dispatch, so
- * a link created in a room appears once the server echo lands — identical code
- * under the synchronous local store and the pessimistic room store (R1). Returns
- * the section plus renderRows so the caller can drive it on every notification.
- * @param {ReturnType<import("./store.js").createStore>} store
+ * a link appears once the server echo lands. Returns the section plus renderRows
+ * so the caller can drive it on every notification.
+ * @param {import("./store.js").Store} store
  * @param {string} storyId
  * @returns {{ section: HTMLElement, renderRows: () => void }}
  */

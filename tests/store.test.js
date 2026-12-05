@@ -1,15 +1,13 @@
 // @ts-check
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { createStore, createInitialState, reduce } from "../public/js/store.js";
+import { createInitialState, reduce } from "../public/js/store.js";
 import {
   ActionTypes,
   setStartDate,
   setDurationMonths,
   setVelocity,
   setPlanTitle,
-  newPlan,
-  loadPlan,
 } from "../public/js/actions.js";
 
 test("createInitialState builds default settings and generated sprints with empty placements", () => {
@@ -75,36 +73,7 @@ test("reduce(SET_PLAN_TITLE) sets the title and leaves sprints untouched", () =>
   assert.equal(next.sprints, state.sprints); // structure object reused
 });
 
-test("reduce(NEW_PLAN) resets to a fresh default plan at the given start date", () => {
-  const state = reduce(createInitialState("2026-07-06"), setPlanTitle("X"));
-  const next = reduce(state, newPlan("2026-08-03"));
-  assert.equal(next.meta.title, null);
-  assert.equal(next.settings.startDate, "2026-08-03");
-});
-
-test("reduce(LOAD_PLAN) replaces the whole state", () => {
-  const state = createInitialState("2026-07-06");
-  const loaded = createInitialState("2027-01-04");
-  const next = reduce(state, loadPlan(loaded));
-  assert.equal(next.settings.startDate, "2027-01-04");
-});
-
 test("reduce throws on an unknown action type", () => {
   const state = createInitialState("2026-07-06");
   assert.throws(() => reduce(state, { type: "BOGUS", payload: 1 }), /unknown action/i);
-});
-
-test("createStore dispatches through reduce and notifies subscribers", () => {
-  const store = createStore(createInitialState("2026-07-06"));
-  let seen = null;
-  const unsubscribe = store.subscribe((s) => {
-    seen = s;
-  });
-  store.dispatch(setVelocity(30));
-  assert.equal(store.getState().settings.velocity, 30);
-  assert.equal(seen.settings.velocity, 30);
-
-  unsubscribe();
-  store.dispatch(setVelocity(40));
-  assert.equal(seen.settings.velocity, 30); // no longer notified
 });

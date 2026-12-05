@@ -1,6 +1,6 @@
 // @ts-check
 /**
- * Security hardening — the proxied rooms service sets suite-parity security
+ * Security hardening — the proxied rooms service sets the security
  * headers (CSP + HSTS + frame DENY ...) on every response and never leaks the
  * Express fingerprint via x-powered-by. Asserted against the REAL server over a
  * real HTTP fetch (same harness as mp6-deploy), and at the middleware unit level.
@@ -45,7 +45,7 @@ test("rooms responses carry CSP + HSTS and no x-powered-by", async () => {
   assert.equal(res.headers.get("x-powered-by"), null, "x-powered-by is disabled");
 });
 
-test("makeSecurityHeaders sets the suite-parity header set", () => {
+test("makeSecurityHeaders sets the full security header set", () => {
   const set = {};
   const res = { setHeader: (k, v) => { set[k] = v; } };
   let nexted = false;

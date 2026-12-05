@@ -1,5 +1,6 @@
 // @ts-check
-// The Sprint Suite Free Use Licence, ported as-is from the Suite's shared copy.
+// The Sprint Suite Free Use Licence, word for word as in the other apps; keep it identical.
+// Plan's scope note (hosted service vs AGPL source) lives in licence-modal.js.
 export const LICENCE_TITLE = 'Free Use Licence';
 export const LICENCE_VERSION = '1.0';
 export const LICENCE_EFFECTIVE = '4 June 2026';

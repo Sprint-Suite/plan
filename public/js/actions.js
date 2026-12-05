@@ -1,9 +1,8 @@
 // @ts-check
 /**
- * Action vocabulary for the single store. Every state change is a discrete,
- * named action; creators return plain serializable {type, payload} objects so
- * a sync layer (Liveblocks/Yjs/SignalR) can ship or merge them later without a
- * rewrite. View code never mutates state directly — it dispatches these.
+ * Action vocabulary. Every state change is a discrete, named action; creators
+ * return plain serializable {type, payload} objects, which the room store sends
+ * to the server as ops. View code never mutates state directly — it dispatches these.
  */
 
 import { newId } from "./ids.js";
@@ -15,8 +14,6 @@ export const ActionTypes = Object.freeze({
   SET_VELOCITY: "SET_VELOCITY",
   SET_BUFFER_PCT: "SET_BUFFER_PCT",
   SET_PLAN_TITLE: "SET_PLAN_TITLE",
-  NEW_PLAN: "NEW_PLAN",
-  LOAD_PLAN: "LOAD_PLAN",
   // Brief 2 — epics and stories
   ADD_EPIC: "ADD_EPIC",
   EDIT_EPIC: "EDIT_EPIC",
@@ -46,10 +43,6 @@ export const setVelocity = (velocity) => ({ type: ActionTypes.SET_VELOCITY, payl
 export const setBufferPct = (pct) => ({ type: ActionTypes.SET_BUFFER_PCT, payload: pct });
 /** @param {string} title */
 export const setPlanTitle = (title) => ({ type: ActionTypes.SET_PLAN_TITLE, payload: title });
-/** @param {string} startDate */
-export const newPlan = (startDate) => ({ type: ActionTypes.NEW_PLAN, payload: startDate });
-/** @param {object} state */
-export const loadPlan = (state) => ({ type: ActionTypes.LOAD_PLAN, payload: state });
 
 // --- Brief 2: epics and stories. Ids are minted here (creator boundary) so
 // the reducer stays pure; colourKey is assigned by the reducer (rotation). ---
