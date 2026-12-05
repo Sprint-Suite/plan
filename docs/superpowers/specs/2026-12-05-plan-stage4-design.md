@@ -65,7 +65,7 @@ decoupled" (Poker, Retro, Plan).
 `.ins.landing` and `.ins.shell` carry Retro's `--lp-*` token set with Plan's
 values: accent `#5b4a9e`, accent-hover `#493b85`, deep `#272148`, body `#37334c`,
 muted `#5f5a74`, wash `#ece8f8`, glow `#e5dff6`, border `#dedbe8`, input border
-`#8b859e`, input bg `#f9f8fc`, canvas `#f9f9fb`, disabled primary `#9d93c4`.
+`#8b859e`, input bg `#f9f8fc`, canvas `#f9f9fb`, disabled primary `#857ab5`.
 The accent is Plan's existing plum hue (`oklch(0.5 0.1 290)`); epic palette and
 the amber/red capacity semantics are unchanged.
 
