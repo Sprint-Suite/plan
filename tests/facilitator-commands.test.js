@@ -118,3 +118,74 @@ test("malformed command frames are ignored", async () => {
   assert.equal((await f.next("commandResult")).reqId, "ok");
   assert.equal(f.frames.filter((/** @type {any} */ x) => x.type === "commandResult").length, 1);
 });
+
+/** Fail instead of hanging when a socket is never closed. @param {Promise<any>} p */
+const within = (p, ms = 2000) => Promise.race([p, new Promise((_, reject) => setTimeout(() => reject(new Error("socket not closed")), ms).unref())]);
+
+/** Make the plan delete fail: `mode` "none" deletes nothing, "throw" throws. @param {any} db @param {"none" | "throw"} mode */
+function breakDelete(db, mode) {
+  const prepare = db.prepare.bind(db);
+  db.prepare = (/** @type {string} */ sql) => {
+    if (!sql.startsWith("DELETE FROM plans")) return prepare(sql);
+    if (mode === "throw") throw new Error("injected");
+    return { run: () => ({ changes: 0 }) };
+  };
+  return () => { db.prepare = prepare; };
+}
+
+test("close: the issuer gets exactly one ok:true, then closed", async () => {
+  const { wsUrl, plan } = await boot();
+  const f = await joined(wsUrl, facHello(plan, "Fay"));
+  cmd(f, "close");
+  assert.equal(await within(f.closed), 1000);
+  const tail = f.frames.filter((/** @type {any} */ x) => x.type === "commandResult" || x.type === "closed");
+  assert.deepEqual(tail, [{ type: "commandResult", reqId: "r1", ok: true }, { type: "closed" }]);
+});
+
+test("close: a delete that removes nothing or throws reports failed and the plan stays usable", async () => {
+  for (const mode of /** @type {const} */ (["none", "throw"])) {
+    const { db, wsUrl, plan, server } = await boot();
+    const f = await joined(wsUrl, facHello(plan, "Fay"));
+    const restore = breakDelete(db, mode);
+    cmd(f, "close");
+    assert.deepEqual(await f.next("commandResult"), { type: "commandResult", reqId: "r1", ok: false, reason: "failed" });
+    restore();
+    f.ws.send(JSON.stringify({ type: "op", opId: "o1", op: { type: "SET_PLAN_TITLE", payload: "Still here" } }));
+    assert.equal((await f.next("op")).opId, "o1");
+    assert.equal(f.frames.filter((/** @type {any} */ x) => x.type === "commandResult").length, 1);
+    assert.equal(f.frames.some((/** @type {any} */ x) => x.type === "closed"), false);
+    assert.equal(server.socketCount(plan.planId), 1);
+  }
+});
+
+test("close: a throwing result send still deletes, closes every socket, evicts, and sends no second result", async () => {
+  const { db, wsUrl, plan, server } = await boot();
+  const f = await joined(wsUrl, facHello(plan, "Fay"));
+  const m = await joined(wsUrl, teamHello(plan, "Mia"));
+  const { WebSocket } = await import("ws");
+  const original = WebSocket.prototype.send;
+  cleanups.push(() => { WebSocket.prototype.send = original; });
+  WebSocket.prototype.send = function (/** @type {any} */ data, /** @type {any[]} */ ...rest) {
+    if (typeof data === "string" && data.startsWith('{"type":"commandResult"')) throw new Error("injected");
+    return original.call(this, data, ...rest);
+  };
+  cmd(f, "close");
+  assert.equal(await within(f.closed), 1000);
+  assert.equal(await within(m.closed), 1000);
+  WebSocket.prototype.send = original;
+  assert.equal(db.prepare("SELECT 1 FROM plans WHERE id = ?").get(plan.planId), undefined);
+  assert.equal(server.cacheSize(), 0);
+  assert.equal(server.socketCount(plan.planId), 0);
+  assert.equal(f.frames.some((/** @type {any} */ x) => x.type === "commandResult"), false);
+  assert.equal(f.frames.some((/** @type {any} */ x) => x.type === "closed"), true);
+  assert.equal(m.frames.some((/** @type {any} */ x) => x.type === "closed"), true);
+});
+
+test("hub.close: a throwing beforeShutdown still shuts the room, then rethrows", async () => {
+  const { db, wsUrl, plan, server } = await boot();
+  const m = await joined(wsUrl, teamHello(plan, "Mia"));
+  assert.throws(() => server.hub.close(plan.planId, { beforeShutdown: () => { throw new Error("injected"); } }), /injected/);
+  assert.equal(await within(m.closed), 1000);
+  assert.equal(db.prepare("SELECT 1 FROM plans WHERE id = ?").get(plan.planId), undefined);
+  assert.equal(server.cacheSize(), 0);
+});

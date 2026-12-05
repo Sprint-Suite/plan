@@ -46,6 +46,23 @@ export function createRoomHub({ db, limits }) {
   };
   const sendRaw = (/** @type {WebSocket} */ ws, /** @type {string} */ json) => { if (writable(ws)) ws.send(json); };
 
+  /** Evict a deleted plan's room first, then tell and close each socket; one failing socket cannot stop the rest. */
+  const shutdown = (/** @type {string} */ id) => {
+    const set = sockets.get(id) ?? new Set();
+    total -= set.size;
+    sockets.delete(id);
+    rooms.delete(id);
+    const json = JSON.stringify({ type: "closed" });
+    for (const ws of set) {
+      try {
+        sendRaw(ws, json);
+        ws.close(1000);
+      } catch {
+        ws.terminate();
+      }
+    }
+  };
+
   return {
     /** @param {WebSocket} ws @param {any} msg */
     send: (ws, msg) => sendRaw(ws, JSON.stringify(msg)),
@@ -101,26 +118,26 @@ export function createRoomHub({ db, limits }) {
     },
 
     /**
-     * Delete the plan and shut its room: broadcast closed, close every socket
-     * with 1000, evict the cache. With idleCutoff the delete happens only if the
-     * plan is still idle at that cutoff. False when no row was deleted (an edit
-     * won the race, or the plan was already gone); the room then carries on.
+     * Delete the plan and shut its room: run beforeShutdown, evict the cache,
+     * broadcast closed, close every socket with 1000. With idleCutoff the
+     * delete happens only if the plan is still idle at that cutoff. False when
+     * no row was deleted (an edit won the race, or the plan was already gone);
+     * the room then carries on. Once deleted, shutdown completes even if
+     * beforeShutdown or a send throws; a beforeShutdown error is rethrown after.
      * Held reservations are left for their holders to release.
-     * @param {string} id @param {{ idleCutoff?: number }} [opts]
+     * @param {string} id @param {{ idleCutoff?: number, beforeShutdown?: () => void }} [opts]
      */
-    close(id, { idleCutoff } = {}) {
+    close(id, { idleCutoff, beforeShutdown } = {}) {
       if (closing.has(id)) return false;
       closing.add(id);
       try {
         const deleted = idleCutoff === undefined ? deletePlan(db, id) : deleteIfIdle(db, id, idleCutoff);
         if (!deleted) return false;
-        const set = sockets.get(id) ?? new Set();
-        const json = JSON.stringify({ type: "closed" });
-        for (const ws of set) sendRaw(ws, json);
-        for (const ws of set) ws.close(1000);
-        total -= set.size;
-        sockets.delete(id);
-        rooms.delete(id);
+        try {
+          beforeShutdown?.();
+        } finally {
+          shutdown(id);
+        }
         return true;
       } finally {
         closing.delete(id);

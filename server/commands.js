@@ -42,10 +42,27 @@ function newFacilitatorLink({ db, hub }, ws, planId) {
   return { ok: true, link: planLink(planId, "f", secret) };
 }
 
-/** @param {any} ctx @param {any} ws @param {string} planId */
-function closePlan(ctx, ws, planId) {
-  if (!isFacilitator(ctx.db, ws.meta.participantId, planId)) return { ok: false, reason: "forbidden" };
-  return { ok: true };
+/**
+ * The issuer hears ok:true only after the delete, while its socket is still
+ * open, and before closed. Exactly one result is ever sent: once answered,
+ * a later failure stays silent.
+ * @param {any} ctx @param {any} ws @param {string} reqId
+ */
+function closePlan(ctx, ws, reqId) {
+  const planId = ws.meta.roomId;
+  let answered = false;
+  const answer = (/** @type {any} */ result) => {
+    if (answered) return;
+    answered = true;
+    reply(ctx, ws, reqId, result);
+  };
+  try {
+    if (!isFacilitator(ctx.db, ws.meta.participantId, planId)) return answer({ ok: false, reason: "forbidden" });
+    if (!ctx.hub.close(planId, { beforeShutdown: () => answer({ ok: true }) })) answer({ ok: false, reason: "failed" });
+  } catch (e) {
+    console.error("close command failed:", e instanceof Error ? e.name : "error");
+    answer({ ok: false, reason: "failed" });
+  }
 }
 
 /**
@@ -55,14 +72,9 @@ export function handleCommand(ctx, ws, msg) {
   const { reqId, name } = msg;
   if (typeof reqId !== "string" || reqId.length === 0 || reqId.length > 64 || !NAMES.has(name)) return;
   if (!ws.meta.opBucket.take()) return reply(ctx, ws, reqId, { ok: false, reason: "failed" });
+  if (name === "close") return closePlan(ctx, ws, reqId);
   const planId = ws.meta.roomId;
   try {
-    if (name === "close") {
-      const result = closePlan(ctx, ws, planId);
-      reply(ctx, ws, reqId, result);
-      if (result.ok) ctx.hub.close(planId);
-      return;
-    }
     reply(ctx, ws, reqId, name === "newTeamLink" ? newTeamLink(ctx, ws, planId) : newFacilitatorLink(ctx, ws, planId));
   } catch {
     reply(ctx, ws, reqId, { ok: false, reason: "failed" });
