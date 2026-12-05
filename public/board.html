@@ -25,9 +25,22 @@
             <button type="button" class="btn btn-ghost btn-sm" data-export="md" role="menuitem">Markdown (.md)</button>
             <button type="button" class="btn btn-ghost btn-sm" data-export="html" role="menuitem">Printable HTML (.html)</button>
             <button type="button" class="btn btn-ghost btn-sm" data-export="csv" role="menuitem">Spreadsheet (.csv)</button>
+            <button type="button" class="btn btn-ghost btn-sm" id="export-confluence" role="menuitem">Copy for Confluence</button>
           </div>
         </details>
         <span class="tbacts-sep" aria-hidden="true"></span>
+        <span class="fac-controls" id="fac-controls" hidden>
+          <button type="button" class="btn btn-ghost btn-sm" id="fac-share">Share</button>
+          <details class="export-menu" id="fac-menu">
+            <summary class="btn btn-ghost btn-sm">Facilitator ▾</summary>
+            <div class="export-menu-list" role="menu">
+              <button type="button" class="btn btn-ghost btn-sm" data-fac="newTeamLink" role="menuitem">New share link</button>
+              <button type="button" class="btn btn-ghost btn-sm" data-fac="newFacilitatorLink" role="menuitem">New Facilitator link</button>
+              <button type="button" class="btn btn-ghost btn-sm" data-fac="close" role="menuitem">Close plan</button>
+            </div>
+          </details>
+          <span class="tbacts-sep" aria-hidden="true"></span>
+        </span>
         <button type="button" class="btn btn-ghost btn-sm" id="tb-export">Download board</button>
       </div>
     </header>
@@ -110,6 +123,11 @@
 
     <div id="not-found" class="not-found" hidden>
       <p id="not-found-text">This plan doesn't exist or has been closed.</p>
+      <a class="btn btn-pri" href="/">Start a new plan</a>
+    </div>
+
+    <div id="closed-overlay" class="closed-overlay" role="alertdialog" aria-modal="true" aria-labelledby="closed-text" hidden>
+      <p id="closed-text">This plan has been closed.</p>
       <a class="btn btn-pri" href="/">Start a new plan</a>
     </div>
 

@@ -7,7 +7,7 @@
  */
 
 import { showConnectionLost } from "./room-gate.js";
-import { bootPlan, showNotFound } from "./board-boot.js";
+import { bootPlan } from "./board-boot.js";
 import { toBoardFraction, fromBoardFraction, reconcileCursors } from "./cursors.js";
 import {
   setStartDate,
@@ -19,8 +19,8 @@ import {
   moveStory,
   setStoryStretch,
 } from "./actions.js";
-import { exportPlan } from "./plan-io.js";
-import { reportModel, toMarkdown, toHtml, toCsv } from "./report.js";
+import { downloadBoard, exportReport } from "./downloads.js";
+import { wireFacilitator, showClosed } from "./facilitator.js";
 import { render } from "./render.js";
 import { toggleCollapsed } from "./backlog.js";
 import { openCardEditor } from "./card-editor.js";
@@ -28,18 +28,6 @@ import { openEpicEditor } from "./epic-editor.js";
 import { setupDrag, isDragging } from "./drag.js";
 import { dismissBanner, clearDismissedBanners } from "./banner.js";
 import { singleLineTitle, parseVelocity, isISODate } from "./validate.js";
-
-/** Today's local calendar date as ISO, for download filenames. @returns {string} */
-function todayISO() {
-  const now = new Date();
-  const pad = (/** @type {number} */ n) => String(n).padStart(2, "0");
-  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
-}
-
-/** The current instant as ISO, for the board file's exportedAt. @returns {string} */
-function nowISO() {
-  return new Date().toISOString();
-}
 
 /** Translate a server nack reason into a user-facing toast line. */
 function roomNackMessage(/** @type {string} */ reason) {
@@ -184,17 +172,22 @@ function flash(/** @type {string} */ text) {
   }, 4000);
 }
 
+/** @type {ReturnType<typeof wireFacilitator> | null} */
+let facilitatorRef = null;
+
 // --- Join -------------------------------------------------------------------
 // Without a board (not found, refused, connection lost) the module stops here:
 // the awaited promise never settles.
-const session = await bootPlan({
+const session = (await bootPlan({
   onNack: (reason) => flash(roomNackMessage(reason)),
   onPresence: renderPresence,
   onCursor: (msg) => handleCursor(/** @type {HTMLElement} */ (document.getElementById("board")), msg),
   onDisconnect: showConnectionLost,
-  onClosed: () => showNotFound("This plan has been closed."),
-});
-const store = session ? session.store : await /** @type {Promise<never>} */ (new Promise(() => {}));
+  onClosed: showClosed,
+  onRole: (isFacilitator) => facilitatorRef?.setRole(isFacilitator),
+  onTeamLink: (link) => facilitatorRef?.setTeamLink(link),
+})) ?? (await /** @type {Promise<never>} */ (new Promise(() => {})));
+const store = session.store;
 
 // render() rebuilds the board and backlog, so dragula is rewired after each paint.
 // The first paint shows a placeholder until the server's state frame arrives.
@@ -324,35 +317,6 @@ store.subscribe((state) => {
 });
 
 // --- Downloads --------------------------------------------------------------
-
-/** Filename-safe slug of the plan title, or a fallback. */
-function slugify(/** @type {string | null} */ title) {
-  return (title ?? "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "") || "untitled-plan";
-}
-
-/** Trigger a browser download of `text` as `filename`. */
-function downloadText(
-  /** @type {string} */ text,
-  /** @type {string} */ filename,
-  /** @type {string} */ mime = "application/json",
-) {
-  const blob = new Blob([text], { type: mime });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = filename;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  URL.revokeObjectURL(url);
-}
-
-/** Download a plan as a self-identifying board .json. */
-function downloadBoard(/** @type {import("./store.js").PlanState} */ state) {
-  const payload = exportPlan(state, nowISO());
-  downloadText(JSON.stringify(payload, null, 2), `${slugify(state.meta.title)}-${todayISO()}.json`);
-}
-
 document.getElementById("tb-export")?.addEventListener("click", () => downloadBoard(store.getState()));
 
 // Broadcast this client's pointer over the board, throttled to ~30 sends a
@@ -371,24 +335,15 @@ if (cursorBoard) {
   });
 }
 
-// --- Report export: a pure read of the live state; it dispatches nothing.
-const REPORT_FORMATS = {
-  md: { render: toMarkdown, ext: "md", mime: "text/markdown" },
-  html: { render: toHtml, ext: "html", mime: "text/html" },
-  csv: { render: toCsv, ext: "csv", mime: "text/csv" },
-};
-
-function exportReport(/** @type {string | null} */ format) {
-  const spec = format ? REPORT_FORMATS[/** @type {keyof typeof REPORT_FORMATS} */ (format)] : undefined;
-  if (!spec) return;
-  const state = store.getState();
-  const text = spec.render(reportModel(state));
-  downloadText(text, `${slugify(state.meta.title)}-summary-${todayISO()}.${spec.ext}`, spec.mime);
-}
-
+// --- Report export
 document.querySelectorAll("[data-export]").forEach((btn) =>
   btn.addEventListener("click", () => {
-    exportReport(btn.getAttribute("data-export"));
+    exportReport(store.getState(), btn.getAttribute("data-export"));
     btn.closest("details")?.removeAttribute("open"); // collapse the menu after a pick
   }),
 );
+
+// --- Facilitator controls, Copy for Confluence
+const facilitator = wireFacilitator({ store, getPlan: () => store.getState(), flash, origin: location.origin });
+facilitator.setRole(session.isFacilitator, session.teamLink);
+facilitatorRef = facilitator;

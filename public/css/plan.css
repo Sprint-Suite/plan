@@ -1180,3 +1180,46 @@ body[data-state="not-found"] > :not(#not-found) {
 .not-found[hidden] {
   display: none;
 }
+
+/* --- Facilitator controls and closed overlay (functional styling) -------- */
+.fac-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.fac-controls[hidden],
+.closed-overlay[hidden] {
+  display: none;
+}
+#fac-menu .export-menu-list {
+  right: 0;
+  left: auto;
+}
+.close-exports {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+.confluence-copy {
+  max-height: 40vh;
+  overflow: auto;
+  margin-top: 12px;
+  padding: 8px;
+  border: 1px solid var(--line2);
+  background: #fff;
+  white-space: normal;
+}
+.closed-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  padding: 24px;
+  text-align: center;
+  background: var(--panel);
+}
