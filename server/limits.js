@@ -24,6 +24,7 @@ export const LIMITS = Object.freeze({
   // Server pings keep idle room tunnels open through proxies; a socket that
   // misses a whole interval without a pong is cut.
   pingIntervalMs: 30_000,
+  planIdleMs: 30 * 24 * 3600 * 1000, // a plan with no edit for this long is closed
 });
 
 /**

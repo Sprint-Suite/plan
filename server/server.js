@@ -14,7 +14,8 @@ import { dirname, join as pathJoin } from "node:path";
 import express from "express";
 import { WebSocketServer } from "ws";
 
-import { loadRoom, loadRoomMeta, createRoom } from "./db.js";
+import { loadPlan, loadPlanMeta, createPlan } from "./db.js";
+import { newSecret, newPlanId, hashSecret } from "./secrets.js";
 import { makeSecurityHeaders } from "./middleware/securityHeaders.js";
 import { applyOp } from "./rooms.js";
 import { createAuthProvider } from "./auth.js";
@@ -81,9 +82,9 @@ function mountCreateRoom(app, { db, provider, limits, now }) {
       return res.status(413).json({ error: "the plan is too large" });
     }
     if (!perUser.check(userId)) return res.status(429).json({ error: "too many rooms created; try again later" });
-    const id = `${companyId}-${newId("room")}`;
-    const shareToken = newId("share");
-    createRoom(db, { id, companyId, shareToken, mode, doc: doc.plan });
+    const id = newPlanId();
+    const shareToken = newSecret();
+    createPlan(db, { id, teamSecret: shareToken, facilitatorHash: hashSecret(newSecret()), doc: doc.plan, now: Date.now() });
     perUser.record(userId); // only a room that was actually created counts
     res.json({ id, companyId, shareToken, mode });
   });
@@ -106,8 +107,8 @@ function mountCreateRoom(app, { db, provider, limits, now }) {
 export async function startSpikeServer({ db, port = 0, serveStatic = false, seedRoom = null, auth = null, host = "127.0.0.1", limits: overrides = {}, now = () => performance.now() }) {
   const provider = auth ?? (await createAuthProvider(process.env));
   const limits = { ...LIMITS, ...overrides };
-  if (seedRoom && !loadRoom(db, seedRoom.id)) {
-    createRoom(db, { ...seedRoom, doc: createInitialState("2026-01-05") });
+  if (seedRoom && !loadPlanMeta(db, seedRoom.id)) {
+    createPlan(db, { id: seedRoom.id, teamSecret: seedRoom.shareToken, facilitatorHash: hashSecret(newSecret()), doc: createInitialState("2026-01-05"), now: Date.now() });
   }
 
   const app = express();
@@ -158,7 +159,8 @@ function attachUpgrades(httpServer, ctx) {
       const url = new URL(req.url ?? "/", "http://localhost");
       const roomId = url.searchParams.get("room") ?? "";
       const name = (url.searchParams.get("name") ?? "").trim().slice(0, limits.maxNameLength) || "guest";
-      const meta = loadRoomMeta(db, roomId);
+      const stored = loadPlanMeta(db, roomId);
+      const meta = stored && { companyId: "", mode: "open-link", shareToken: stored.teamSecret };
       const session = await provider.verifySession(req.headers);
       return { roomId, name, session, decision: decideUpgrade(meta, session, url.searchParams.get("token")) };
     } finally {
@@ -271,7 +273,7 @@ function handleMessage(/** @type {any} */ { db, hub, limits }, /** @type {any} *
   const nack = (/** @type {string} */ reason) => hub.send(ws, { type: "nack", opId: msg.opId, reason });
   if (!ws.meta.opBucket.take()) return nack("too many changes, slow down");
 
-  const result = applyOp(db, room, { type: msg.op?.type, payload: msg.op?.payload }, limits);
+  const result = applyOp(db, room, { type: msg.op?.type, payload: msg.op?.payload }, limits, { now: Date.now(), cutoff: Date.now() - limits.planIdleMs });
   // The EFFECTIVE op is broadcast (the merged full payload for EDIT_STORY), so
   // every client reduces a complete payload.
   if (result.ok) hub.broadcast(ws.meta.roomId, { type: "op", opId: msg.opId, op: result.op, version: result.version });

@@ -15,7 +15,7 @@
 
 import { reduce } from "../public/js/store.js";
 import { validatePlan } from "../public/js/plan-io.js";
-import { commitRoom } from "./db.js";
+import { commitPlan } from "./db.js";
 import { LIMITS } from "./limits.js";
 
 /**
@@ -34,7 +34,7 @@ const ALLOWED = new Set([
   "SET_STORY_STRETCH",
 ]);
 
-/** @typedef {{ ok: true, version: number, op: { type: string, payload: any } } | { ok: false, reason: string }} OpResult */
+/** @typedef {{ ok: true, version: number, op: { type: string, payload: any } } | { ok: false, reason: string } | { ok: false, closed: true, reason: "closed" }} OpResult */
 
 /**
  * Command checks for ops whose resulting document can be valid yet still wrong
@@ -70,10 +70,11 @@ function checkCommand(doc, type, p) {
  * @param {import("better-sqlite3").Database} db
  * @param {{ id: string, doc: any, version: number }} room
  * @param {{ type: string, payload: any }} op
- * @param {{ maxDocBytes: number }} [limits]
+ * @param {{ maxDocBytes: number }} limits
+ * @param {{ now: number, cutoff: number }} clock  a plan idle past `cutoff` is closed
  * @returns {OpResult}
  */
-export function applyOp(db, room, { type, payload }, limits = LIMITS) {
+export function applyOp(db, room, { type, payload }, limits, clock) {
   if (typeof type !== "string" || !ALLOWED.has(type)) {
     return { ok: false, reason: `op type not allowed: ${typeof type === "string" ? type : typeof type}` };
   }
@@ -102,7 +103,8 @@ export function applyOp(db, room, { type, payload }, limits = LIMITS) {
 
   const newVersion = room.version + 1;
   try {
-    commitRoom(db, room.id, next, newVersion); // durable BEFORE ack/broadcast
+    // durable BEFORE ack/broadcast
+    if (commitPlan(db, room.id, next, newVersion, clock) === "gone") return { ok: false, closed: true, reason: "closed" };
   } catch (e) {
     console.error(`commit failed for room ${room.id}:`, e);
     return { ok: false, reason: "could not save the change" };

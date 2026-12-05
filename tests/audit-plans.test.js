@@ -1,6 +1,6 @@
 // @ts-check
 /**
- * bin/audit-rooms.mjs: read-only pre-deploy audit of stored rooms against the
+ * bin/audit-plans.mjs: read-only pre-deploy audit of stored rooms against the
  * current document contract. Exit 0 only when every room loads cleanly.
  */
 import { test } from "node:test";
@@ -10,7 +10,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { openDb, createRoom } from "../server/db.js";
+import { openDb, createPlan } from "../server/db.js";
 import { createInitialState, reduce } from "../public/js/store.js";
 
 function withStory() {
@@ -21,18 +21,18 @@ function withStory() {
 
 /** @param {(db: any) => void} seed */
 function audit(seed) {
-  const dir = mkdtempSync(join(tmpdir(), "audit-rooms-"));
-  const path = join(dir, "rooms.db");
+  const dir = mkdtempSync(join(tmpdir(), "audit-plans-"));
+  const path = join(dir, "plans.db");
   const db = openDb(path);
   seed(db);
   db.close();
-  const run = spawnSync(process.execPath, ["bin/audit-rooms.mjs", path], { encoding: "utf8" });
+  const run = spawnSync(process.execPath, ["bin/audit-plans.mjs", path], { encoding: "utf8" });
   rmSync(dir, { recursive: true, force: true });
   return run;
 }
 
 const seedRoom = (/** @type {any} */ db, /** @type {string} */ id, /** @type {any} */ doc) =>
-  createRoom(db, { id, companyId: "acme", shareToken: "t", mode: "open-link", doc });
+  createPlan(db, { id, teamSecret: "t", facilitatorHash: "h", doc, now: 1 });
 
 test("classifies current, migratable and invalid rooms; exits 1 when any is invalid", () => {
   const run = audit((db) => {
@@ -56,6 +56,6 @@ test("exits 0 when every room is valid or migratable", () => {
 });
 
 test("exits 1 on a missing database rather than creating one", () => {
-  const run = spawnSync(process.execPath, ["bin/audit-rooms.mjs", "/nonexistent/rooms.db"], { encoding: "utf8" });
+  const run = spawnSync(process.execPath, ["bin/audit-plans.mjs", "/nonexistent/plans.db"], { encoding: "utf8" });
   assert.notEqual(run.status, 0);
 });

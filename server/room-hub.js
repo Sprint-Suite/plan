@@ -8,7 +8,7 @@
  */
 
 import { WebSocket } from "ws";
-import { loadRoom } from "./db.js";
+import { loadPlan } from "./db.js";
 
 /**
  * @param {{ db: import("better-sqlite3").Database, limits: typeof import("./limits.js").LIMITS }} opts
@@ -78,7 +78,7 @@ export function createRoomHub({ db, limits }) {
      * @param {string} id @param {WebSocket} ws
      */
     attach(id, ws) {
-      if (!rooms.has(id)) rooms.set(id, loadRoom(db, id));
+      if (!rooms.has(id)) rooms.set(id, loadPlan(db, id));
       bump(id, -1);
       if (!sockets.has(id)) sockets.set(id, new Set());
       /** @type {Set<WebSocket>} */ (sockets.get(id)).add(ws);
