@@ -184,6 +184,51 @@ test("concurrent verifications beyond the ceiling -> 503 busy", async () => {
   assert.equal((await first).status, 201);
 });
 
+/**
+ * Fire `n` creations at once against a verifier that blocks until `admitted`
+ * of them are inside it (or 2 s pass), then lets them all go.
+ * @param {number} n @param {number} admitted @param {any} limits
+ */
+async function concurrentCreations(n, admitted, limits) {
+  /** @type {(v: any) => void} */ let open = () => {};
+  const gate = new Promise((r) => { open = r; });
+  let entered = 0;
+  const { db, base } = await boot({ verifyTurnstile: async () => { entered++; await gate; return { ok: true }; }, limits: { maxConcurrentTurnstile: 1000, ...limits } });
+  const posts = Array.from({ length: n }, () => post(base, valid));
+  for (let i = 0; i < 200 && entered < admitted; i++) await new Promise((r) => setTimeout(r, 10));
+  await new Promise((r) => setTimeout(r, 50));
+  open(null);
+  const statuses = (/** @type {any[]} */ (await Promise.all(posts))).map((r) => r.status);
+  return { db, statuses };
+}
+
+test("concurrent creations cannot overrun the per-address cap", async () => {
+  reset();
+  const { statuses } = await concurrentCreations(15, 10, { createPerAddressPerHour: 10, createGlobalPerHour: 1000 });
+  assert.equal(statuses.filter((s) => s === 201).length, 10);
+  assert.equal(statuses.filter((s) => s === 429).length, 5);
+});
+
+test("concurrent creations cannot overrun the live-plan cap", async () => {
+  reset();
+  const { db, statuses } = await concurrentCreations(8, 3, { maxLivePlans: 3 });
+  assert.equal(statuses.filter((s) => s === 201).length, 3);
+  assert.equal(statuses.filter((s) => s === 503).length, 5);
+  assert.equal(countPlans(db), 3);
+});
+
+test("a failed creation gives its reservation back", async () => {
+  reset();
+  const { base } = await boot({ limits: { createPerAddressPerHour: 1, maxLivePlans: 1 } });
+  stub.verdict = { ok: false, reason: "unavailable" };
+  assert.equal((await post(base, valid)).status, 503);
+  assert.equal((await post(base, { ...valid, plan: { bogus: true } })).status, 503);
+  stub.verdict = { ok: true };
+  assert.equal((await post(base, { ...valid, plan: { bogus: true } })).status, 400);
+  assert.equal((await post(base, valid)).status, 201);
+  assert.equal((await post(base, valid)).json.error, "rate_limited");
+});
+
 test("x-real-ip is trusted only from loopback", () => {
   const req = (/** @type {string} */ peer, /** @type {any} */ real) => ({ socket: { remoteAddress: peer }, headers: real === undefined ? {} : { "x-real-ip": real } });
   assert.equal(clientAddress(req("127.0.0.1", "9.9.9.9")), "9.9.9.9");

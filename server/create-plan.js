@@ -51,14 +51,54 @@ export function initialDoc(plan, planName, nowMs) {
   return { ok: /** @type {const} */ (true), plan: { ...doc, meta: { ...doc.meta, title: planName } } };
 }
 
+/** @param {boolean} rateOk @param {boolean} full @param {boolean} busy @returns {[number, string] | null} */
+function firstRefusal(rateOk, full, busy) {
+  if (!rateOk) return [429, "rate_limited"];
+  if (full) return [503, "at_capacity"];
+  return busy ? [503, "busy"] : null;
+}
+
+/**
+ * Capacity held synchronously, before any await, by every creation in flight:
+ * it counts against the per-address window, the global window and the
+ * live-plan cap until commit() (the plan was stored) or release(). Each
+ * reservation settles once; release() after commit() does nothing.
+ * @param {{ db: any, limits: any, now: () => number, verifying: () => number }} deps
+ */
+function createCreationGate({ db, limits, now, verifying }) {
+  const perAddress = createWindowLimiter({ max: limits.createPerAddressPerHour, windowMs: HOUR_MS, now });
+  const global = createWindowLimiter({ max: limits.createGlobalPerHour, windowMs: HOUR_MS, now });
+  let creating = 0;
+  /** @param {string} address @returns {{ refusal: [number, string] } | { commit: () => void, release: () => void }} */
+  return (address) => {
+    const full = countPlans(db) + creating >= limits.maxLivePlans;
+    const mine = perAddress.reserve(address);
+    const all = mine && global.reserve("all");
+    const refusal = firstRefusal(Boolean(all), full, verifying() >= limits.maxConcurrentTurnstile);
+    if (refusal) {
+      mine?.release();
+      all?.release();
+      return { refusal };
+    }
+    creating++;
+    let settled = false;
+    const settle = (/** @type {boolean} */ ok) => {
+      if (settled) return;
+      settled = true;
+      creating--;
+      for (const r of [mine, all]) if (ok) r?.commit(); else r?.release();
+    };
+    return { commit: () => settle(true), release: () => settle(false) };
+  };
+}
+
 /**
  * @param {any} app
  * @param {{ db: any, limits: any, verifyTurnstile: import("./turnstile.js").TurnstileVerifier, siteKey: string, now: () => number }} deps
  */
 export function mountCreatePlan(app, { db, limits, verifyTurnstile, siteKey, now }) {
-  const perAddress = createWindowLimiter({ max: limits.createPerAddressPerHour, windowMs: HOUR_MS, now });
-  const global = createWindowLimiter({ max: limits.createGlobalPerHour, windowMs: HOUR_MS, now });
   let verifying = 0;
+  const reserve = createCreationGate({ db, limits, now, verifying: () => verifying });
 
   app.get("/api/config", (/** @type {any} */ _req, /** @type {any} */ res) => res.json({ turnstileSiteKey: siteKey }));
 
@@ -74,29 +114,30 @@ export function mountCreatePlan(app, { db, limits, verifyTurnstile, siteKey, now
     }
   };
 
+  /** @param {any} input @param {string} address @returns {Promise<[number, any]>} */
+  const create = async (input, address) => {
+    const verdict = await verify(input.turnstileToken, address);
+    if (!verdict.ok) return verdict.reason === "rejected" ? [403, { error: "turnstile_rejected" }] : [503, { error: "turnstile_unavailable" }];
+    const doc = initialDoc(input.plan, input.planName, Date.now());
+    if (!doc.ok) return [400, { error: "invalid_plan" }];
+    if (Buffer.byteLength(JSON.stringify(doc.plan), "utf8") > limits.maxDocBytes) return [413, { error: "too_large" }];
+    return [201, store(db, limits, input.yourName, doc.plan)];
+  };
+
   /** @type {(req: any, res: any) => Promise<any>} */
   const handle = async (req, res) => {
     const input = readBody(req.body, limits);
     if (!input) return res.status(400).json({ error: "invalid_request" });
     const address = clientAddress(req);
-    if (!perAddress.check(address) || !global.check("all")) return res.status(429).json({ error: "rate_limited" });
-    if (countPlans(db) >= limits.maxLivePlans) return res.status(503).json({ error: "at_capacity" });
-    if (verifying >= limits.maxConcurrentTurnstile) return res.status(503).json({ error: "busy" });
-
-    const verdict = await verify(input.turnstileToken, address);
-    if (!verdict.ok) {
-      return verdict.reason === "rejected"
-        ? res.status(403).json({ error: "turnstile_rejected" })
-        : res.status(503).json({ error: "turnstile_unavailable" });
+    const slot = reserve(address);
+    if ("refusal" in slot) return res.status(slot.refusal[0]).json({ error: slot.refusal[1] });
+    try {
+      const [status, body] = await create(input, address);
+      if (status === 201) slot.commit();
+      return res.status(status).json(body);
+    } finally {
+      slot.release();
     }
-    const doc = initialDoc(input.plan, input.planName, Date.now());
-    if (!doc.ok) return res.status(400).json({ error: "invalid_plan" });
-    if (Buffer.byteLength(JSON.stringify(doc.plan), "utf8") > limits.maxDocBytes) return res.status(413).json({ error: "too_large" });
-
-    const created = store(db, limits, input.yourName, doc.plan);
-    perAddress.record(address);
-    global.record("all");
-    return res.status(201).json(created);
   };
 
   /** Any throw becomes a bare 500; the error is logged by name only, never its message. */
