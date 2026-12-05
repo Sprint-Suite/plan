@@ -141,6 +141,14 @@ export const clearPendingSecrets = (store, planId) => quietly(() => store?.remov
 
 const NEW_PREFIX = "sprintplan:new:";
 
+/** Leave a just-created plan's secrets for the board's one-time links panel. @param {KeyStore | null} store @param {string} planId @param {{ facilitatorSecret: string, teamSecret: string }} secrets */
+export function saveNewPlanSecrets(store, planId, { facilitatorSecret, teamSecret }) {
+  quietly(() => store?.setItem(NEW_PREFIX + planId, JSON.stringify({ facilitatorSecret, teamSecret })));
+}
+
+/** @param {KeyStore | null} store @param {string} key */
+export const readItem = (store, key) => read(store, key);
+
 /**
  * The secrets the splash left for a just-created plan. Read once and removed
  * at once; null unless both have the secret shape.

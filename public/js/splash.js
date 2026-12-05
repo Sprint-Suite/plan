@@ -2,6 +2,7 @@
 /** Pure logic for the splash page: reading a saved board and mapping creation errors. */
 
 import { extractPlan, migratePlan, validatePlan } from "./plan-io.js";
+import { saveToken, saveName, saveNewPlanSecrets } from "./session.js";
 
 export const SAVED_BOARD_KEY = "sprintplan:board";
 
@@ -52,4 +53,19 @@ export function createErrorMessage(status, code, hasBoard) {
   }
   if (status === 400) return "Enter a plan name and your name.";
   return "Something went wrong. Try again in a moment.";
+}
+
+/**
+ * Keep what this browser can of a new plan, and return where to go. The URL
+ * always carries the Facilitator secret, so a browser that stores nothing is
+ * still admitted as Facilitator; the board strips it before anything else.
+ * @param {{ planId: string, teamSecret: string, facilitatorSecret: string, participantToken: string }} c
+ * @param {string} name
+ * @param {{ local: import("./session.js").KeyStore | null, tab: import("./session.js").KeyStore | null }} stores
+ */
+export function enterPlanUrl(c, name, { local, tab }) {
+  saveToken(local, c.planId, c.participantToken);
+  saveName(local, name);
+  saveNewPlanSecrets(tab, c.planId, c);
+  return `/plan/${c.planId}#f=${c.facilitatorSecret}`;
 }

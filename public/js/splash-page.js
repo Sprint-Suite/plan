@@ -2,8 +2,8 @@
 /** Wires the splash form: Turnstile, optional starting board, plan creation. */
 
 import { mountTurnstile } from "./turnstile-widget.js";
-import { saveToken, saveName } from "./session.js";
-import { SAVED_BOARD_KEY, savedBoardFromStorage, savedBoardFromFile, createErrorMessage } from "./splash.js";
+import { safeStorage, readItem } from "./session.js";
+import { SAVED_BOARD_KEY, savedBoardFromStorage, savedBoardFromFile, createErrorMessage, enterPlanUrl } from "./splash.js";
 
 const VERIFY_COPY = "Verification couldn't load. Check any content blocker for challenges.cloudflare.com, then reload.";
 
@@ -64,7 +64,7 @@ async function chosenBoard() {
     }
   }
   if (savedBox.checked) {
-    const r = savedBoardFromStorage(localStorage.getItem(SAVED_BOARD_KEY));
+    const r = savedBoardFromStorage(readItem(safeStorage(() => localStorage), SAVED_BOARD_KEY));
     return r.ok ? { plan: r.plan } : { error: "The plan saved in this browser can't be read." };
   }
   return {};
@@ -72,14 +72,8 @@ async function chosenBoard() {
 
 /** @param {{ planId: string, teamSecret: string, facilitatorSecret: string, participantToken: string }} c @param {string} name */
 function enterPlan(c, name) {
-  saveToken(localStorage, c.planId, c.participantToken);
-  saveName(localStorage, name);
-  try {
-    sessionStorage.setItem(`sprintplan:new:${c.planId}`, JSON.stringify({ facilitatorSecret: c.facilitatorSecret, teamSecret: c.teamSecret }));
-  } catch {
-    // The links panel is skipped; the Facilitator can still make new links.
-  }
-  location.assign(`/plan/${c.planId}`);
+  const stores = { local: safeStorage(() => localStorage), tab: safeStorage(() => sessionStorage) };
+  location.assign(enterPlanUrl(c, name, stores));
 }
 
 /** @param {object} payload @param {boolean} hasBoard @param {string} yourName */
@@ -118,11 +112,7 @@ async function createPlan(event) {
 }
 
 function offerSavedBoard() {
-  try {
-    if (savedBoardFromStorage(localStorage.getItem(SAVED_BOARD_KEY)).ok) $("use-saved-row").hidden = false;
-  } catch {
-    // storage blocked: no saved board to offer
-  }
+  if (savedBoardFromStorage(readItem(safeStorage(() => localStorage), SAVED_BOARD_KEY)).ok) $("use-saved-row").hidden = false;
 }
 
 form.addEventListener("submit", createPlan);

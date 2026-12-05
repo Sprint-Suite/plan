@@ -9,7 +9,7 @@ import { openModal, confirmModal } from "./modal.js";
 import { reportModel, toMarkdown } from "./report.js";
 import { toConfluenceHtml } from "./confluence.js";
 import { exportReport } from "./downloads.js";
-import { planIdFromPath, takeNewPlanSecrets } from "./session.js";
+import { planIdFromPath, takeNewPlanSecrets, safeStorage } from "./session.js";
 
 const ROLE_LOST = "You're no longer a Facilitator on this plan.";
 const COPIED = "Copied. Paste it into a Confluence page.";
@@ -86,7 +86,7 @@ function linkRow(label, link, flash) {
  */
 export function showNewPlanLinks({ flash, origin }) {
   const planId = planIdFromPath(location.pathname);
-  const secrets = planId && takeNewPlanSecrets(sessionStorage, planId);
+  const secrets = planId && takeNewPlanSecrets(safeStorage(() => sessionStorage), planId);
   if (!planId || !secrets) return;
   const base = `${origin}/plan/${planId}`;
   const content = el("div", "modal-body");

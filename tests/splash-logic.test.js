@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createInitialState } from "../public/js/store.js";
 import { exportPlan } from "../public/js/plan-io.js";
-import { savedBoardFromStorage, savedBoardFromFile, createErrorMessage } from "../public/js/splash.js";
+import { savedBoardFromStorage, savedBoardFromFile, createErrorMessage, enterPlanUrl } from "../public/js/splash.js";
 
 const plan = createInitialState("2026-01-05");
 
@@ -38,4 +38,19 @@ test("maps creation errors to the specified messages", () => {
   assert.equal(createErrorMessage(503, "busy", false), "Plan creation is busy. Try again in a minute.");
   assert.match(createErrorMessage(413, "too_large", true), /too large/);
   assert.match(createErrorMessage(400, "invalid_plan", true), /valid board/);
+});
+
+const CREATED = { planId: "AbCdEfGhIjKlMnOpQrStUv", teamSecret: "t".repeat(43), facilitatorSecret: "f".repeat(43), participantToken: "p".repeat(43) };
+
+test("after creation the splash always goes to the plan with the Facilitator secret in the fragment", () => {
+  const url = `/plan/${CREATED.planId}#f=${CREATED.facilitatorSecret}`;
+  const throwing = { getItem() { throw new Error("blocked"); }, setItem() { throw new Error("blocked"); }, removeItem() { throw new Error("blocked"); } };
+  assert.equal(enterPlanUrl(CREATED, "Dana", { local: throwing, tab: throwing }), url);
+  assert.equal(enterPlanUrl(CREATED, "Dana", { local: null, tab: null }), url);
+  const m = new Map();
+  const mem = { getItem: (/** @type {string} */ k) => m.get(k) ?? null, setItem: (/** @type {string} */ k, /** @type {string} */ v) => { m.set(k, v); }, removeItem: (/** @type {string} */ k) => { m.delete(k); } };
+  assert.equal(enterPlanUrl(CREATED, "Dana", { local: mem, tab: mem }), url);
+  assert.equal(m.get(`sprintplan:pt:${CREATED.planId}`), CREATED.participantToken);
+  assert.equal(m.get("sprintplan:name"), "Dana");
+  assert.deepEqual(JSON.parse(m.get(`sprintplan:new:${CREATED.planId}`)), { facilitatorSecret: CREATED.facilitatorSecret, teamSecret: CREATED.teamSecret });
 });
