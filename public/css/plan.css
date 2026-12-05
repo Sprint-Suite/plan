@@ -14,34 +14,6 @@
   --redwash: oklch(0.95 0.04 25);
 }
 
-.plan-page .brand .mk {
-  color: var(--plum);
-}
-
-/* App-scoped brand tint of the shared chrome (not a token fork): the band's
-   scope-trace and eyebrow carry the plum identity. */
-.plan-page .waves {
-  color: var(--plum);
-}
-
-.plan-page .band .eyebrow {
-  color: var(--plum);
-}
-
-/* --- Board file control ---------------------------------------------------
-   The top-bar Save button takes the plum accent on hover and focus. No capacity
-   colours here: amber/red mean capacity and nothing else. */
-.tbacts #tb-export:hover {
-  border-color: var(--plum);
-  color: var(--plum);
-}
-
-.tbacts #tb-export:focus-visible {
-  outline: none;
-  border-color: var(--plum);
-  box-shadow: 0 0 0 3px var(--plumwash);
-}
-
 /* --- Report export menu (Screen 5, G8) -----------------------------------
    The plan-summary export (Brief 9, P0 #6) is its OWN control, distinct from
    the board .json Save/Import above (a thin divider separates the two groups).
@@ -87,12 +59,6 @@
 .export-menu-list .btn {
   justify-content: flex-start;
 }
-.tbacts-sep {
-  width: 1px;
-  align-self: stretch;
-  margin: 0 2px;
-  background: var(--plumwash);
-}
 
 /* --- Settings strip (Screen 4) ------------------------------------------- */
 
@@ -101,12 +67,14 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
-  max-width: 1120px;
-  margin: 0 auto;
-  padding: 14px 40px;
-  border-bottom: 1px solid var(--line2);
-  background: var(--panel);
-  font-size: 14px;
+  max-width: 1192px;
+  margin: 20px auto 0;
+  padding: 12px 18px;
+  border: 1px solid var(--lp-border);
+  border-radius: 14px;
+  background: var(--lp-surface);
+  box-shadow: 0 6px 18px rgb(39 33 72 / 0.05);
+  font-size: 15px;
 }
 
 .settings-strip.is-fresh {
@@ -121,7 +89,8 @@
 }
 
 .ss-key {
-  color: var(--faint);
+  font-weight: 600;
+  color: var(--lp-deep);
 }
 
 .ss-dot {
@@ -136,13 +105,13 @@
 }
 
 .ss-control {
-  font-family: "IBM Plex Mono", monospace;
-  font-size: 13.5px;
-  color: var(--ink);
-  background: var(--bone);
-  border: 1px solid var(--line2);
-  border-radius: 6px;
-  padding: 6px 9px;
+  font: inherit;
+  font-size: 15px;
+  color: var(--lp-deep);
+  background: var(--lp-input-bg);
+  border: 1px solid var(--lp-input-border);
+  border-radius: 8px;
+  padding: 7px 10px;
   cursor: pointer;
 }
 
@@ -162,20 +131,34 @@
 }
 
 .ss-derived #ss-capacity {
-  font-weight: 600;
-  font-size: 15px;
-  color: var(--plum);
+  font-weight: 700;
+  font-size: 16px;
+  color: var(--lp-accent);
 }
 
 /* --- Board: month rail + sprint stack as one aligned grid ----------------- */
 
 .workspace {
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 300px;
   gap: 24px;
-  align-items: flex-start;
+  align-items: start;
   max-width: 1240px;
   margin: 0 auto;
-  padding: 26px 40px 48px;
+  padding: 20px 24px 32px;
+}
+
+.sh-right {
+  display: grid;
+  gap: 16px;
+  align-content: start;
+  min-width: 0;
+}
+
+@media (max-width: 900px) {
+  .workspace {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 .board {
@@ -908,38 +891,6 @@
   color: var(--ink-soft, #555);
   margin: 0 0 4px;
 }
-/* Presence: a vertical rail of name chips inside .workspace; hidden while empty. */
-.presence {
-  display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  gap: 6px;
-  flex: 0 0 160px;
-  width: 160px;
-  padding-top: 2px;
-}
-.presence-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 12px;
-  padding: 2px 8px 2px 2px;
-  border-radius: 999px;
-  background: var(--plumwash, oklch(0.95 0.03 290));
-  color: var(--ink, #222);
-}
-.presence-initial {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 20px;
-  height: 20px;
-  border-radius: 50%;
-  background: var(--plum, oklch(0.55 0.13 290));
-  color: #fff;
-  font-weight: 600;
-}
-
 /* === phase2-build3 ======================================================== */
 
 /* --- #8 plan-capacity bar: whole-plan placed vs capacity ------------------
@@ -952,11 +903,16 @@
   display: flex;
   align-items: center;
   gap: 14px;
-  max-width: 1120px;
-  margin: 0 auto;
-  padding: 10px 40px;
-  border-bottom: 1px solid var(--line2);
-  background: var(--panel);
+  max-width: 1192px;
+  margin: 12px auto 0;
+  padding: 0 18px;
+}
+.shell .plan-bar-label,
+.shell .plan-bar-backlog {
+  font-family: inherit;
+  font-size: 14px;
+  letter-spacing: 0;
+  text-transform: none;
 }
 
 .plan-bar-track {
@@ -1078,37 +1034,6 @@
   font-size: 14px;
   line-height: 1.5;
 }
-
-/* === phase2-build4 ======================================================== */
-
-/* --- #10 live-room header treatment (room mode only) ----------------------
-   The plan title becomes the room name; this adds a LIVE indicator + live
-   participant count under it. Plum is the interaction accent (amber/red stay
-   reserved for capacity); no new design language. */
-.room-live {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  margin-top: 6px;
-  font-family: "IBM Plex Mono", monospace;
-  font-size: 12px;
-  font-weight: 600;
-  letter-spacing: 0.06em;
-  color: var(--plum);
-}
-.room-live-dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--plum);
-  animation: room-live-pulse 2s ease-out infinite;
-}
-@keyframes room-live-pulse {
-  0% { box-shadow: 0 0 0 0 var(--plumwash); }
-  70% { box-shadow: 0 0 0 6px transparent; }
-  100% { box-shadow: 0 0 0 0 transparent; }
-}
-.room-live-sep { color: var(--line2); font-weight: 400; }
 
 /* === phase2-build5: live cursors ========================================== */
 
@@ -1236,3 +1161,88 @@ body[data-state="not-found"] > :not(#not-found) {
 .legal-meta { color: var(--faint); font-size: 13px; }
 .link-row { display: grid; grid-template-columns: 1fr auto; gap: 6px 8px; align-items: center; margin-bottom: 14px; }
 .link-row .field-label { grid-column: 1 / -1; font-size: 13px; color: var(--soft); }
+
+/* --- Board shell (stage 4): title block, accent buttons, panel surfaces --- */
+.shell .sh-banner {
+  max-width: 1240px;
+  margin: 0 auto;
+  padding: 28px 24px 0;
+}
+.shell .sh-banner__text {
+  min-width: 0;
+}
+.ins.shell #plan-title {
+  font-family: 'Bricolage Grotesque', sans-serif;
+  font-size: 32px;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+}
+.shell .sh-sub {
+  margin-top: 4px;
+  font-size: 15px;
+  color: var(--lp-muted);
+}
+.shell .sh-actions {
+  flex-wrap: wrap;
+  align-items: center;
+}
+.shell .sh-actions .lp-btn-outline {
+  min-height: 40px;
+  padding: 0 14px;
+  font-size: 14px;
+}
+.shell .fac-controls:not([hidden]) {
+  display: inline-flex;
+  gap: 10px;
+}
+.shell .sh-actions .export-menu-list {
+  left: auto;
+  right: 0;
+}
+.ins.shell .btn-pri {
+  background: var(--lp-accent);
+}
+.ins.shell .btn-pri:hover {
+  background: var(--lp-accent-hover);
+}
+.shell .sprint,
+.shell .backlog {
+  border-color: var(--lp-border);
+  border-radius: 16px;
+  box-shadow: 0 6px 18px rgb(39 33 72 / 0.05);
+}
+/* The backlog scrolls on its own beside the board; the whole right column
+   (Team + backlog) stays in view while you drag. */
+.shell .sh-right {
+  position: sticky;
+  top: 16px;
+  max-height: calc(100vh - 32px);
+  grid-template-rows: auto minmax(0, 1fr);
+}
+.shell .backlog {
+  position: static;
+  width: auto;
+  max-height: none;
+  min-height: 0;
+}
+@media (max-width: 900px) {
+  .shell .sh-right {
+    position: static;
+    max-height: none;
+  }
+}
+.shell .link-row input {
+  min-height: 44px;
+  padding: 8px 12px;
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 13px;
+  color: var(--lp-deep);
+  background: var(--lp-input-bg);
+  border: 1px solid var(--lp-input-border);
+  border-radius: 10px;
+}
+.shell .link-row input:focus {
+  outline: none;
+  border-color: var(--lp-accent);
+  box-shadow: 0 0 0 3px var(--lp-wash);
+}

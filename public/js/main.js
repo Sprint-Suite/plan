@@ -43,32 +43,10 @@ function roomNackMessage(/** @type {string} */ reason) {
  */
 const presenceById = new Map();
 
-/** @param {{ name: string, colour?: string }} p */
-function presenceChip(p) {
-  const chip = document.createElement("span");
-  chip.className = "presence-chip";
-  const initial = document.createElement("span");
-  initial.className = "presence-initial";
-  initial.textContent = (p.name || "?").trim().charAt(0).toUpperCase() || "?";
-  // The badge shares the participant's cursor colour.
-  if (p.colour) initial.style.background = p.colour;
-  const name = document.createElement("span");
-  name.className = "presence-name";
-  name.textContent = p.name;
-  chip.append(initial, name);
-  return chip;
-}
-
-/** Render the presence rail and the LIVE count. */
+/** Track presence for the cursor overlay. Runs whether or not a Team panel exists. */
 function renderPresence(/** @type {Array<{ id: string, name: string, colour?: string }>} */ participants) {
-  const host = document.getElementById("presence");
-  if (!host) return;
   presenceById.clear();
   for (const p of participants) if (p.colour) presenceById.set(p.id, { name: p.name, colour: p.colour });
-  host.replaceChildren(...participants.map(presenceChip));
-  host.hidden = participants.length === 0;
-  const count = document.getElementById("room-live-count");
-  if (count) count.textContent = String(participants.length);
   // A leaver sends no cursor `gone`, so drop cursors whose participant has left.
   for (const id of reconcileCursors([...drawnCursors.keys()], participants.map((p) => p.id))) {
     removeCursor(id);
@@ -188,6 +166,11 @@ const session = (await bootPlan({
   onTeamLink: (link) => facilitatorRef?.setTeamLink(link),
 })) ?? (await /** @type {Promise<never>} */ (new Promise(() => {})));
 const store = session.store;
+const statusEl = document.getElementById("connection-status");
+if (statusEl) {
+  statusEl.dataset.status = "live";
+  statusEl.textContent = "Live";
+}
 
 // render() rebuilds the board and backlog, so dragula is rewired after each paint.
 // The first paint shows a placeholder until the server's state frame arrives.

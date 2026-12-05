@@ -356,10 +356,6 @@
   text-underline-offset: 3px;
 }
 
-.ins.shell {
-  display: flex;
-  flex-direction: column;
-}
 .shell .sh-topbar {
   display: flex;
   align-items: center;
