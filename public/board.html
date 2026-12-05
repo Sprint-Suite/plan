@@ -6,21 +6,25 @@
     <title>Sprint Plan</title>
     <link rel="stylesheet" href="/css/instrument-core.css" />
     <link rel="stylesheet" href="/vendor/dragula/dragula.min.css" />
+    <link rel="stylesheet" href="/css/landing.css" />
     <link rel="stylesheet" href="/css/plan.css" />
   </head>
-  <body class="ins plan-page" data-app="plan">
-    <header class="topbar">
-      <span class="topbar-lead">
-        <p class="brand">
-          <svg class="mk" width="22" height="22" aria-hidden="true">
-            <use href="/illos/glyphs.svg#glyph-plan" />
-          </svg>
-          <span>sprintplan</span>
-        </p>
-      </span>
-      <div class="tbacts">
+  <body class="ins shell" data-app="plan">
+    <header class="sh-topbar">
+      <a class="lp-brand" href="/"><span class="lp-brand__mark" aria-hidden="true">◆</span> Sprintplan</a>
+      <span id="connection-status" class="sh-status" data-status="connecting" role="status">Connecting…</span>
+    </header>
+
+    <section class="sh-banner" aria-labelledby="plan-title">
+      <div class="sh-banner__text">
+        <h1 id="plan-title" contenteditable="true" spellcheck="false"
+            role="textbox" aria-label="Plan name" aria-multiline="false"
+            enterkeyhint="done" data-placeholder="Untitled plan"></h1>
+        <p class="sh-sub">Deleted automatically if nobody edits it for 30 days</p>
+      </div>
+      <div class="sh-actions">
         <details class="export-menu" id="tb-report">
-          <summary class="btn btn-ghost btn-sm">Export summary ▾</summary>
+          <summary class="lp-btn-outline">Export ▾</summary>
           <div class="export-menu-list" role="menu">
             <button type="button" class="btn btn-ghost btn-sm" data-export="md" role="menuitem">Markdown (.md)</button>
             <button type="button" class="btn btn-ghost btn-sm" data-export="html" role="menuitem">Printable HTML (.html)</button>
@@ -28,49 +32,30 @@
             <button type="button" class="btn btn-ghost btn-sm" id="export-confluence" role="menuitem">Copy for Confluence</button>
           </div>
         </details>
-        <span class="tbacts-sep" aria-hidden="true"></span>
         <span class="fac-controls" id="fac-controls" hidden>
-          <button type="button" class="btn btn-ghost btn-sm" id="fac-share">Share</button>
+          <button type="button" class="lp-btn-outline" id="fac-share">Share</button>
           <details class="export-menu" id="fac-menu">
-            <summary class="btn btn-ghost btn-sm">Facilitator ▾</summary>
+            <summary class="lp-btn-outline">Facilitator ▾</summary>
             <div class="export-menu-list" role="menu">
               <button type="button" class="btn btn-ghost btn-sm" data-fac="newTeamLink" role="menuitem">New share link</button>
               <button type="button" class="btn btn-ghost btn-sm" data-fac="newFacilitatorLink" role="menuitem">New Facilitator link</button>
               <button type="button" class="btn btn-ghost btn-sm" data-fac="close" role="menuitem">Close plan</button>
             </div>
           </details>
-          <span class="tbacts-sep" aria-hidden="true"></span>
         </span>
-        <button type="button" class="btn btn-ghost btn-sm" id="tb-export">Download board</button>
+        <button type="button" class="lp-btn-outline" id="tb-export">Download board</button>
       </div>
-    </header>
-
-    <div class="band">
-      <div class="waves"></div>
-      <div class="band-in">
-        <div class="eyebrow">Delivery plan</div>
-        <h1 id="plan-title" contenteditable="true" spellcheck="false"
-            role="textbox" aria-label="Plan name" aria-multiline="false"
-            enterkeyhint="done" data-placeholder="Untitled plan"></h1>
-        <div id="room-live" class="room-live">
-          <span class="room-live-dot" aria-hidden="true"></span>
-          <span class="room-live-label">LIVE</span>
-          <span class="room-live-sep" aria-hidden="true">·</span>
-          <span id="room-live-count">0</span>&nbsp;here
-        </div>
-        <p class="sub">What can the team realistically deliver, sprint by sprint?</p>
-      </div>
-    </div>
+    </section>
 
     <!-- Every settings value drives sprint generation; capacity is derived. -->
     <section class="settings-strip" id="settings-strip" aria-label="Plan settings">
       <span class="ss-seg">
-        <span class="ss-key micro">starts</span>
-        <input type="date" id="ss-start" class="ss-control ss-date mono" />
+        <span class="ss-key">Starts</span>
+        <input type="date" id="ss-start" class="ss-control ss-date" />
       </span>
       <span class="ss-dot" aria-hidden="true">·</span>
       <span class="ss-seg">
-        <select id="ss-duration" class="ss-control mono" aria-label="Plan duration">
+        <select id="ss-duration" class="ss-control" aria-label="Plan duration">
           <option value="1">1 month</option>
           <option value="2">2 months</option>
           <option value="3">3 months</option>
@@ -78,30 +63,30 @@
       </span>
       <span class="ss-dot" aria-hidden="true">·</span>
       <span class="ss-seg">
-        <select id="ss-sprint-weeks" class="ss-control mono" aria-label="Sprint length">
+        <select id="ss-sprint-weeks" class="ss-control" aria-label="Sprint length">
           <option value="1">1-week</option>
           <option value="2">2-week</option>
           <option value="3">3-week</option>
           <option value="4">4-week</option>
         </select>
-        <span class="ss-key micro">sprints</span>
+        <span class="ss-key">sprints</span>
       </span>
       <span class="ss-dot" aria-hidden="true">·</span>
       <span class="ss-seg">
-        <span class="ss-key micro">velocity</span>
-        <input type="number" id="ss-velocity" class="ss-control ss-num mono" min="1" step="1" />
+        <span class="ss-key">Velocity</span>
+        <input type="number" id="ss-velocity" class="ss-control ss-num" min="1" step="1" />
       </span>
       <span class="ss-dot" aria-hidden="true">·</span>
       <span class="ss-seg">
-        <span class="ss-key micro">buffer</span>
-        <input type="number" id="ss-buffer" class="ss-control ss-num mono" min="0" max="99" step="1" />
-        <span class="ss-key micro">%</span>
+        <span class="ss-key">Buffer</span>
+        <input type="number" id="ss-buffer" class="ss-control ss-num" min="0" max="99" step="1" />
+        <span class="ss-key">%</span>
       </span>
       <span class="ss-arrow" aria-hidden="true">&rarr;</span>
       <span class="ss-seg ss-derived">
-        <span class="ss-key micro">capacity</span>
-        <span id="ss-capacity" class="mono">&mdash;</span>
-        <span class="ss-key micro">pts</span>
+        <span class="ss-key">Capacity</span>
+        <span id="ss-capacity">&mdash;</span>
+        <span class="ss-key">pts</span>
       </span>
     </section>
 
@@ -109,11 +94,18 @@
     <div class="plan-bar" id="plan-bar" aria-live="polite"></div>
 
     <div class="workspace">
-      <!-- Presence rail; renderPresence hides it while empty. -->
-      <div id="presence" class="presence" hidden></div>
       <main class="board" id="board"></main>
-      <aside class="backlog" id="backlog" aria-label="Backlog"></aside>
+      <div class="sh-right">
+        <aside id="team" class="sh-team" aria-labelledby="team-title"></aside>
+        <aside class="backlog" id="backlog" aria-label="Backlog"></aside>
+      </div>
     </div>
+
+    <footer class="sh-footer">
+      <a href="/privacy" data-privacy-modal>Privacy</a>
+      ·
+      <a href="https://sprintsuite.uk/license" data-licence-modal>License Terms</a>
+    </footer>
 
     <div class="toast" id="toast" role="status" hidden></div>
 
@@ -134,7 +126,8 @@
     <!-- dragula is a vendored global; load it before the modules so window.dragula
          exists when main.js wires the board. -->
     <script src="/vendor/dragula/dragula.min.js"></script>
-    <script type="module" src="/js/oscilloscope.js"></script>
     <script type="module" src="/js/main.js"></script>
+    <script type="module" src="/js/licence-modal.js"></script>
+    <script type="module" src="/js/privacy-modal.js"></script>
   </body>
 </html>

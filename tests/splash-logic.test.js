@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createInitialState } from "../public/js/store.js";
 import { exportPlan } from "../public/js/plan-io.js";
-import { savedBoardFromStorage, savedBoardFromFile, createErrorMessage, enterPlanUrl } from "../public/js/splash.js";
+import { savedBoardFromStorage, savedBoardFromFile, createErrorMessage, enterPlanUrl, fileZoneLabel } from "../public/js/splash.js";
 
 const plan = createInitialState("2026-01-05");
 
@@ -53,4 +53,13 @@ test("after creation the splash always goes to the plan with the Facilitator sec
   assert.equal(m.get(`sprintplan:pt:${CREATED.planId}`), CREATED.participantToken);
   assert.equal(m.get("sprintplan:name"), "Dana");
   assert.deepEqual(JSON.parse(m.get(`sprintplan:new:${CREATED.planId}`)), { facilitatorSecret: CREATED.facilitatorSecret, teamSecret: CREATED.teamSecret });
+});
+
+test("file zone shows 'No file chosen' and no Remove when nothing is chosen", () => {
+  assert.deepEqual(fileZoneLabel(null), { text: "No file chosen", canRemove: false });
+  assert.deepEqual(fileZoneLabel(""), { text: "No file chosen", canRemove: false });
+});
+
+test("file zone shows the chosen file's name with Remove", () => {
+  assert.deepEqual(fileZoneLabel("board.json"), { text: "board.json", canRemove: true });
 });

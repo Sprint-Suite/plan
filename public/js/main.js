@@ -9,6 +9,7 @@
 import { showConnectionLost } from "./room-gate.js";
 import { bootPlan } from "./board-boot.js";
 import { toBoardFraction, fromBoardFraction, reconcileCursors } from "./cursors.js";
+import { renderTeam } from "./team.js";
 import {
   setStartDate,
   setDurationMonths,
@@ -43,36 +44,16 @@ function roomNackMessage(/** @type {string} */ reason) {
  */
 const presenceById = new Map();
 
-/** @param {{ name: string, colour?: string }} p */
-function presenceChip(p) {
-  const chip = document.createElement("span");
-  chip.className = "presence-chip";
-  const initial = document.createElement("span");
-  initial.className = "presence-initial";
-  initial.textContent = (p.name || "?").trim().charAt(0).toUpperCase() || "?";
-  // The badge shares the participant's cursor colour.
-  if (p.colour) initial.style.background = p.colour;
-  const name = document.createElement("span");
-  name.className = "presence-name";
-  name.textContent = p.name;
-  chip.append(initial, name);
-  return chip;
-}
-
-/** Render the presence rail and the LIVE count. */
+/** Track presence for the cursor overlay, then show it in the Team panel. */
 function renderPresence(/** @type {Array<{ id: string, name: string, colour?: string }>} */ participants) {
-  const host = document.getElementById("presence");
-  if (!host) return;
   presenceById.clear();
   for (const p of participants) if (p.colour) presenceById.set(p.id, { name: p.name, colour: p.colour });
-  host.replaceChildren(...participants.map(presenceChip));
-  host.hidden = participants.length === 0;
-  const count = document.getElementById("room-live-count");
-  if (count) count.textContent = String(participants.length);
   // A leaver sends no cursor `gone`, so drop cursors whose participant has left.
   for (const id of reconcileCursors([...drawnCursors.keys()], participants.map((p) => p.id))) {
     removeCursor(id);
   }
+  const team = document.getElementById("team");
+  if (team) renderTeam(team, participants);
 }
 
 // --- The live-cursor overlay ------------------------------------------------
@@ -175,6 +156,14 @@ function flash(/** @type {string} */ text) {
 /** @type {ReturnType<typeof wireFacilitator> | null} */
 let facilitatorRef = null;
 
+/** Show the connection state in the top bar. @param {"live" | "offline"} status @param {string} text */
+function setConnectionStatus(status, text) {
+  const statusEl = document.getElementById("connection-status");
+  if (!statusEl) return;
+  statusEl.dataset.status = status;
+  statusEl.textContent = text;
+}
+
 // --- Join -------------------------------------------------------------------
 // Without a board (not found, refused, connection lost) the module stops here:
 // the awaited promise never settles.
@@ -182,12 +171,16 @@ const session = (await bootPlan({
   onNack: (reason) => flash(roomNackMessage(reason)),
   onPresence: renderPresence,
   onCursor: (msg) => handleCursor(/** @type {HTMLElement} */ (document.getElementById("board")), msg),
-  onDisconnect: showConnectionLost,
+  onDisconnect: () => {
+    setConnectionStatus("offline", "Disconnected");
+    showConnectionLost();
+  },
   onClosed: showClosed,
   onRole: (isFacilitator) => facilitatorRef?.setRole(isFacilitator),
   onTeamLink: (link) => facilitatorRef?.setTeamLink(link),
 })) ?? (await /** @type {Promise<never>} */ (new Promise(() => {})));
 const store = session.store;
+setConnectionStatus("live", "Live");
 
 // render() rebuilds the board and backlog, so dragula is rewired after each paint.
 // The first paint shows a placeholder until the server's state frame arrives.
