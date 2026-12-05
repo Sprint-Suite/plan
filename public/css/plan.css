@@ -1195,9 +1195,16 @@ body[data-state="not-found"] > :not(#not-found) {
   display: inline-flex;
   gap: 10px;
 }
-.shell .sh-actions .export-menu-list {
+/* The Facilitator menu sits at the right edge, so it opens leftwards; Export
+   stays left-aligned because on a phone it wraps to the left edge. */
+.shell #fac-menu .export-menu-list {
   left: auto;
   right: 0;
+}
+/* The Team list scrolls on its own so a big team never squeezes the backlog. */
+.shell .sh-team__list {
+  max-height: min(30vh, 220px);
+  overflow-y: auto;
 }
 .ins.shell .btn-pri {
   background: var(--lp-accent);
