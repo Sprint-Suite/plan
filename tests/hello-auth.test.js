@@ -151,14 +151,51 @@ test("with no allowed origins configured every upgrade is refused", async () => 
   await assert.rejects(join(wsUrl, teamHello(plan, "Ann")), { status: 403 });
 });
 
-test("a hello over maxHelloBytes is refused", async () => {
+test("a hello just over maxHelloBytes is refused", async () => {
   const { wsUrl, plan } = await boot({ limits: { maxHelloBytes: 512 } });
   const s = openSocket(wsUrl);
   await s.opened;
-  s.ws.send(JSON.stringify({ type: "hello", ...teamHello(plan, "Ann") }) + " ".repeat(512));
+  s.ws.send(JSON.stringify({ type: "hello", ...teamHello(plan, "Ann") }).padEnd(520, " "));
   assert.equal((await s.next("refused")).reason, "not_found");
   assert.equal(await s.closed, 1008);
   await joined(join(wsUrl, teamHello(plan, "Ann")));
+});
+
+test("an unadmitted socket is cut once it sends more than a hello's worth of bytes", async () => {
+  const { server, wsUrl, plan } = await boot({ limits: { helloTimeoutMs: 10_000 } });
+  const s = openSocket(wsUrl);
+  await s.opened;
+  // The header of a masked 100 KiB text frame and its first 8 KiB, never finished:
+  // only the byte cap can end this socket before the hello timeout.
+  const header = Buffer.alloc(14);
+  header[0] = 0x81;
+  header[1] = 0x80 | 127;
+  header.writeBigUInt64BE(BigInt(100 * 1024), 2);
+  const t0 = Date.now();
+  /** @type {any} */ (s.ws)._socket.write(Buffer.concat([header, Buffer.alloc(8192, 0x20)]));
+  await s.closed;
+  assert.ok(Date.now() - t0 < 2000, "cut by the byte cap, not the hello timeout");
+  await until(() => server.unauthCount() === 0);
+  await joined(join(wsUrl, teamHello(plan, "Ann")));
+});
+
+test("a throw after attach terminates the socket and detaches it", async () => {
+  const { server, wsUrl, plan } = await boot();
+  const { WebSocket } = await import("ws");
+  const original = WebSocket.prototype.send;
+  WebSocket.prototype.send = function (/** @type {any} */ data, /** @type {any[]} */ ...rest) {
+    if (typeof data === "string" && data.startsWith('{"type":"state"')) throw new Error("injected");
+    return original.call(this, data, ...rest);
+  };
+  opened.push(() => { WebSocket.prototype.send = original; });
+  const s = openSocket(wsUrl);
+  await s.opened;
+  s.ws.send(JSON.stringify({ type: "hello", ...teamHello(plan, "Ann") }));
+  assert.equal(await s.closed, 1006);
+  WebSocket.prototype.send = original;
+  assert.equal(server.socketCount(plan.planId), 0);
+  assert.equal(server.cacheSize(), 0);
+  await joined(join(wsUrl, teamHello(plan, "Bob")));
 });
 
 test("the 21st unauthenticated socket from one address is refused", async () => {

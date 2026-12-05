@@ -4,7 +4,8 @@
  *   1. Origin must be in allowedOrigins (403).
  *   2. The process-wide upgrade bucket and the pending ceiling (503).
  *   3. The unauthenticated-socket caps, per client address and global (503).
- *   4. The handshake; the first frame must then be a hello within helloTimeoutMs.
+ *   4. The handshake; the first frame must then be a hello within helloTimeoutMs,
+ *      and the raw socket is cut once it sends more than a hello's worth of bytes.
  *   5. A capacity reservation, then admitHello, then the room.
  * An unauthenticated slot is held from step 3 until admission or close.
  */
@@ -15,6 +16,25 @@ import { createTokenBucket, createUnauthGate } from "./limits.js";
 import { clientAddress } from "./client-address.js";
 import { parseHello, admitHello, welcomeFrame } from "./hello.js";
 import { participantMeta, onConnection } from "./connection.js";
+
+/** Websocket frame header and mask bytes allowed on top of maxHelloBytes. */
+const FRAME_OVERHEAD = 64;
+
+/**
+ * Count bytes read from a not-yet-admitted socket and destroy it past `max`,
+ * before the websocket parser can buffer a large frame. Registered before the
+ * handshake so it runs ahead of the parser. Returns the stop function.
+ * @param {any} socket @param {Buffer} head @param {number} max
+ */
+function capUnadmittedBytes(socket, head, max) {
+  let seen = head.length;
+  const onData = (/** @type {Buffer} */ chunk) => {
+    seen += chunk.length;
+    if (seen > max) socket.destroy();
+  };
+  socket.on("data", onData);
+  return () => socket.off("data", onData);
+}
 
 /** Reject a raw upgrade socket with an HTTP status line. */
 function refuse(/** @type {any} */ socket, /** @type {number} */ code, /** @type {string} */ msg) {
@@ -61,23 +81,25 @@ function onUpgrade(ctx, gates, req, socket, head) {
   const release = gates.unauth.admit(clientAddress(req));
   if (!release) return refuse(socket, 503, "Busy");
   socket.once("close", release);
+  const stopCounting = capUnadmittedBytes(socket, head, ctx.limits.maxHelloBytes + FRAME_OVERHEAD);
   gates.pending++;
   let settled = false;
   const settle = () => { if (!settled) { settled = true; gates.pending--; } };
   socket.once("close", settle);
   gates.wss.handleUpgrade(req, socket, head, (/** @type {any} */ ws) => {
     settle();
-    awaitHello(ctx, ws, release);
+    awaitHello(ctx, ws, release, stopCounting);
   });
 }
 
 /** The first frame decides admission; nothing else is read until it has. */
-function awaitHello(/** @type {any} */ ctx, /** @type {any} */ ws, /** @type {() => void} */ release) {
+function awaitHello(/** @type {any} */ ctx, /** @type {any} */ ws, /** @type {() => void} */ release, /** @type {() => void} */ stopCounting) {
   ws.on("error", (/** @type {Error} */ e) => console.error("ws socket error:", e.message));
   const timer = setTimeout(() => ws.close(1008), ctx.limits.helloTimeoutMs);
   ws.once("close", () => clearTimeout(timer));
   ws.once("message", (/** @type {Buffer} */ data, /** @type {boolean} */ isBinary) => {
     clearTimeout(timer);
+    stopCounting();
     try {
       onHello(ctx, ws, isBinary ? "" : data.toString(), release);
     } catch (e) {
@@ -143,6 +165,7 @@ function enterRoom(ctx, ws, planId, admitted, slot) {
     onConnection(ctx, ws, room);
   } catch (e) {
     hub.detach(planId, ws);
+    ws.terminate();
     throw e;
   }
 }
