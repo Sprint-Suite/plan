@@ -1,0 +1,624 @@
+/* Splash (.landing) and board shell (.shell), ported from Sprintretro's board.css
+   and recoloured through the --lp-* tokens. Layered on instrument-core.css. */
+
+
+.ins.landing,
+.ins.shell {
+  --lp-canvas: #f9f9fb;
+  --lp-surface: #ffffff;
+  --lp-deep: #272148;
+  --lp-body: #37334c;
+  --lp-muted: #5f5a74;
+  --lp-accent: #5b4a9e;
+  --lp-accent-hover: #493b85;
+  --lp-wash: #ece8f8;
+  --lp-glow: #e5dff6;
+  --lp-border: #dedbe8;
+  --lp-input-border: #8b859e;
+  --lp-input-bg: #f9f8fc;
+  --lp-error: #b42318;
+  --lp-ease: 160ms ease;
+
+  min-height: 100vh;
+  margin: 0;
+  font-family: 'Hanken Grotesk', ui-sans-serif, system-ui, sans-serif;
+  font-size: 16px;
+  line-height: 1.5;
+  color: var(--lp-body);
+  background:
+    radial-gradient(560px 460px at 80% 360px, var(--lp-glow), transparent 72%),
+    radial-gradient(520px 320px at 20% 620px, rgb(229 223 246 / 0.55), transparent 72%),
+    var(--lp-canvas);
+}
+.ins [hidden] {
+  display: none !important;
+}
+.ins.landing h1,
+.ins.landing h2,
+.ins.shell h1,
+.ins.shell h2 {
+  color: var(--lp-deep);
+}
+.ins .lp-wrap {
+  width: 100%;
+  max-width: 1200px;
+  margin-inline: auto;
+  padding-inline: 24px;
+}
+.ins .lp-icon {
+  width: 20px;
+  height: 20px;
+  flex: none;
+  fill: none;
+  stroke: var(--lp-accent);
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.landing .lp-header {
+  border-bottom: 1px solid var(--lp-border);
+  background: rgb(249 249 251 / 0.9);
+}
+.landing .lp-header__inner {
+  height: 72px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+.ins .lp-brand {
+  font-family: 'Bricolage Grotesque', sans-serif;
+  font-weight: 700;
+  font-size: 21px;
+  letter-spacing: -0.02em;
+  color: var(--lp-deep);
+  text-decoration: none;
+  white-space: nowrap;
+}
+.ins .lp-brand__mark {
+  color: var(--lp-accent);
+}
+.landing .lp-header__suite {
+  color: var(--lp-muted);
+  font-size: 15px;
+  text-decoration: none;
+}
+.landing .lp-header__suite:hover {
+  color: var(--lp-accent);
+}
+
+.ins .lp-btn-outline {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 0 18px;
+  border: 1.5px solid var(--lp-accent);
+  border-radius: 10px;
+  background: var(--lp-surface);
+  color: var(--lp-accent);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background var(--lp-ease),
+    color var(--lp-ease),
+    transform var(--lp-ease);
+}
+.ins .lp-btn-outline:hover {
+  background: var(--lp-wash);
+  color: var(--lp-accent-hover);
+}
+.ins .lp-btn-outline:active,
+.ins .lp-btn-primary:active:not(:disabled) {
+  transform: translateY(1px);
+}
+.ins .lp-btn-primary {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 52px;
+  padding: 0 20px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--lp-accent);
+  color: #fff;
+  font: inherit;
+  font-size: 17px;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+  transition:
+    background var(--lp-ease),
+    transform var(--lp-ease);
+}
+.ins .lp-btn-primary .lp-icon {
+  stroke: #fff;
+  transition: transform var(--lp-ease);
+}
+.ins .lp-btn-primary:hover:not(:disabled) {
+  background: var(--lp-accent-hover);
+}
+.ins .lp-btn-primary:hover:not(:disabled) .lp-icon--arrow {
+  transform: translateX(3px);
+}
+.ins .lp-btn-primary:disabled {
+  cursor: not-allowed;
+  background: #857ab5;
+}
+.ins .lp-btn-primary[aria-busy='true'] {
+  cursor: progress;
+}
+.ins a:focus-visible,
+.ins button:focus-visible,
+.ins input:focus-visible,
+.ins [tabindex='-1']:focus-visible {
+  outline: 2px solid var(--lp-accent);
+  outline-offset: 3px;
+}
+
+.landing .lp-hero {
+  display: grid;
+  grid-template-columns: 1.1fr 1fr;
+  gap: 56px;
+  align-items: start;
+  padding-top: 56px;
+}
+.landing .lp-intro {
+  container-type: inline-size;
+  min-width: 0;
+}
+.landing .lp-eyebrow {
+  display: inline-block;
+  width: fit-content;
+  margin-bottom: 20px;
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: var(--lp-wash);
+  color: var(--lp-deep);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.5;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.ins.landing h1 {
+  font-size: clamp(40px, 10cqi, 64px);
+  line-height: 1.06;
+  letter-spacing: -0.035em;
+  margin-bottom: 20px;
+}
+.landing h1 span {
+  display: block;
+}
+.landing .lp-lede {
+  font-size: 20px;
+  margin-bottom: 24px;
+}
+.landing .lp-facts {
+  list-style: none;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 28px;
+}
+.landing .lp-facts li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-weight: 500;
+}
+
+.landing .lp-side {
+  display: grid;
+  gap: 24px;
+  min-width: 0;
+}
+.ins .lp-panel {
+  background: var(--lp-surface);
+  border: 1px solid var(--lp-border);
+  border-radius: 24px;
+  padding: 32px;
+  box-shadow: 0 12px 36px rgb(39 33 72 / 0.08);
+  min-width: 0;
+}
+.ins .lp-panel h2 {
+  font-size: 32px;
+  line-height: 1.2;
+  margin-bottom: 24px;
+}
+.ins .lp-form {
+  display: grid;
+  gap: 24px;
+}
+.ins .lp-field {
+  display: grid;
+  gap: 8px;
+}
+.ins .lp-field input::placeholder {
+  color: var(--lp-muted);
+}
+.ins .lp-field input:focus {
+  border-color: var(--lp-accent);
+  box-shadow: 0 0 0 3px var(--lp-wash);
+}
+.landing .lp-turnstile {
+  min-height: 65px;
+}
+.landing .lp-error {
+  margin-top: -8px;
+  color: var(--lp-error);
+  font-size: 15px;
+  font-weight: 500;
+}
+@keyframes lp-rise {
+  from {
+    opacity: 0;
+    translate: 0 10px;
+  }
+}
+
+.landing .lp-about {
+  max-width: 760px;
+  margin-top: 72px;
+  color: var(--lp-body);
+}
+.landing .lp-about h2 {
+  font-size: 28px;
+  line-height: 1.2;
+  margin-bottom: 20px;
+  color: var(--lp-deep);
+}
+.landing .lp-about p {
+  font-size: 17px;
+  line-height: 1.6;
+  margin-bottom: 12px;
+}
+.landing .lp-steps {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+  padding: 0;
+  list-style: none;
+  counter-reset: lp-step;
+}
+.landing .lp-steps li {
+  counter-increment: lp-step;
+  padding: 20px;
+  background: var(--lp-surface);
+  border: 1px solid var(--lp-border);
+  border-radius: 16px;
+  box-shadow: 0 6px 18px rgb(39 33 72 / 0.06);
+}
+.landing .lp-steps h3 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 18px;
+  margin-bottom: 8px;
+  color: var(--lp-accent);
+}
+.landing .lp-steps h3::before {
+  content: counter(lp-step);
+  content: counter(lp-step) / '';
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: var(--lp-wash);
+  font-size: 14px;
+}
+.landing .lp-steps p {
+  margin-bottom: 0;
+}
+.landing .lp-footer {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px 24px;
+  margin-top: 56px;
+  padding-block: 24px 32px;
+  border-top: 1px solid var(--lp-border);
+  font-size: 14px;
+  color: var(--lp-muted);
+}
+.ins .lp-footer a,
+.ins .sh-footer a {
+  color: var(--lp-deep);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.ins.shell {
+  display: flex;
+  flex-direction: column;
+}
+.shell .sh-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 14px 24px;
+  border-bottom: 1px solid var(--lp-border);
+  background: rgb(249 249 251 / 0.9);
+}
+.shell .sh-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--lp-muted);
+}
+.shell .sh-status::before {
+  content: '';
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #b8c4c6;
+}
+.shell .sh-status[data-status='live']::before {
+  background: #2f9e6a;
+}
+.shell .sh-status[data-status='reconnecting']::before {
+  background: #d39b2a;
+}
+.shell .sh-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+}
+.shell .sh-actions {
+  display: flex;
+  gap: 10px;
+}
+.shell .sh-team {
+  align-self: start;
+  padding: 18px;
+  border: 1px solid var(--lp-border);
+  border-radius: 18px;
+  background: var(--lp-surface);
+  box-shadow: 0 8px 24px rgb(39 33 72 / 0.06);
+}
+.shell .sh-team__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin-bottom: 12px;
+}
+.ins.shell .sh-team h2 {
+  font-size: 18px;
+}
+.shell .sh-count {
+  font-size: 13px;
+  color: var(--lp-muted);
+}
+.shell .sh-team__list {
+  list-style: none;
+  padding: 0;
+  display: grid;
+  gap: 4px;
+}
+.shell .member {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px;
+  border-radius: 10px;
+  animation: lp-rise 240ms ease-out both;
+  transition: opacity var(--lp-ease);
+}
+.shell .member-dot {
+  width: 12px;
+  height: 12px;
+  flex: none;
+  border-radius: 50%;
+  background: #bfc7cf;
+  box-shadow:
+    0 0 0 2px var(--lp-surface),
+    0 0 0 3px rgb(39 33 72 / 0.12);
+}
+.shell .member-text {
+  display: grid;
+  min-width: 0;
+}
+.shell .member-line {
+  display: flex;
+  gap: 6px;
+  min-width: 0;
+}
+.shell .member-name {
+  font-weight: 600;
+  color: var(--lp-deep);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.shell .member-you,
+.shell .member-role {
+  font-size: 13px;
+  color: var(--lp-muted);
+}
+.shell .sh-footer {
+  padding: 16px 24px;
+  font-size: 13px;
+  text-align: center;
+}
+
+@media (max-width: 1023px) {
+  .landing .lp-hero {
+    grid-template-columns: minmax(0, 1fr) minmax(352px, 1fr);
+    gap: 32px;
+    padding-top: 40px;
+  }
+  .ins .lp-panel {
+    padding: 24px;
+  }
+}
+@media (max-width: 767px) {
+  .landing .lp-hero {
+    grid-template-columns: 1fr;
+  }
+  .landing .lp-steps {
+    grid-template-columns: 1fr;
+  }
+  .landing .lp-lede {
+    font-size: 18px;
+  }
+}
+@media (max-width: 479px) {
+  .ins .lp-wrap {
+    padding-inline: 16px;
+  }
+  .ins .lp-panel {
+    padding: 16px;
+    border-radius: 20px;
+  }
+  .landing .lp-footer {
+    flex-direction: column;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ins *,
+  .ins *::before {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+/* Decorative mini sprint board; chip dots use the epic palette via [data-epic-colour]. */
+.landing .lp-sprints {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 14px;
+  max-width: 540px;
+  margin-top: 36px;
+  padding: 18px;
+  border: 1px solid var(--lp-border);
+  border-radius: 18px;
+  background: rgb(255 255 255 / 0.7);
+  box-shadow: 0 12px 36px rgb(39 33 72 / 0.06);
+}
+.landing .lp-spr {
+  display: grid;
+  align-content: start;
+  gap: 8px;
+}
+.landing .lp-spr__head {
+  display: flex;
+  justify-content: space-between;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--lp-muted);
+}
+.landing .lp-spr__head b {
+  font-family: 'IBM Plex Mono', monospace;
+  font-weight: 500;
+  letter-spacing: 0;
+}
+.landing .lp-cap {
+  height: 5px;
+  margin-bottom: 4px;
+  border-radius: 3px;
+  background: #ebe9f1;
+  overflow: hidden;
+}
+.landing .lp-cap i {
+  display: block;
+  height: 100%;
+  border-radius: 3px;
+  background: var(--lp-accent);
+}
+.landing .lp-cap--over i {
+  background: var(--amber);
+}
+.landing .lp-chip {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 30px;
+  padding: 0 9px;
+  border: 1px solid var(--lp-border);
+  border-radius: 7px;
+  background: var(--lp-surface);
+  animation: lp-rise 420ms ease-out both;
+}
+.landing .lp-chip::before {
+  content: '';
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--epic);
+}
+.landing .lp-chip span {
+  flex: 1;
+  height: 6px;
+  border-radius: 3px;
+  background: #e4e1ec;
+}
+.landing .lp-chip em {
+  font: 500 11px 'IBM Plex Mono', monospace;
+  font-style: normal;
+  color: var(--lp-muted);
+}
+.landing .lp-chip:nth-child(n + 4) {
+  animation-delay: 120ms;
+}
+
+/* Optional board-file picker: a real file input inside a dashed, labelled zone. */
+.landing .lp-opt {
+  font-weight: 400;
+  color: var(--lp-muted);
+}
+.landing .lp-file-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.landing .lp-file {
+  position: relative;
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 52px;
+  padding: 8px 14px;
+  border: 1px dashed var(--lp-input-border);
+  border-radius: 10px;
+  background: var(--lp-input-bg);
+  font-size: 15px;
+  color: var(--lp-muted);
+  cursor: pointer;
+  min-width: 0;
+}
+.landing .lp-file input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.landing .lp-file:focus-within {
+  outline: 2px solid var(--lp-accent);
+  outline-offset: 3px;
+}
+.landing .lp-file__choose {
+  font-weight: 600;
+  color: var(--lp-accent);
+}
+.landing .lp-file__name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
