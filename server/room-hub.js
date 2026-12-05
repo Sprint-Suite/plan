@@ -74,11 +74,15 @@ export function createRoomHub({ db, limits }) {
     /**
      * Turn a reservation into an admitted socket and return the room's single
      * authoritative object (cached, or loaded now and cached). Throws, with the
-     * reservation still held, if the stored room cannot be loaded.
+     * reservation still held, if the stored plan is missing or cannot be loaded.
      * @param {string} id @param {WebSocket} ws
      */
     attach(id, ws) {
-      if (!rooms.has(id)) rooms.set(id, loadPlan(db, id));
+      if (!rooms.has(id)) {
+        const loaded = loadPlan(db, id);
+        if (!loaded) throw new Error(`plan ${id} not found`);
+        rooms.set(id, loaded);
+      }
       bump(id, -1);
       if (!sockets.has(id)) sockets.set(id, new Set());
       /** @type {Set<WebSocket>} */ (sockets.get(id)).add(ws);

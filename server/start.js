@@ -8,9 +8,6 @@
  *   PORT          listen port on 127.0.0.1 (default 3014; apache proxies to it)
  *   ROOMS_DB      persistent better-sqlite3 file (NOT under public/); default /var/www/plan/data/rooms.db
  *   SERVE_STATIC  "1" to let node serve public/ too; default off (apache owns static)
- *   HUB_BASE_URL / HUB_API_KEY / APP_NAME / COOKIE_DOMAIN / APP_SESSIONS_DB
- *                 when HUB_BASE_URL is set, the real @suite/auth-client adapter is used (MP2);
- *                 otherwise the stub (no hub) — see server/auth.js.
  */
 
 import { openDb } from "./db.js";

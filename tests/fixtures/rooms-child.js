@@ -1,26 +1,12 @@
 // @ts-check
-// Child-process rooms server for crash-survival tests: a crash must not take
-// the test runner down with it. Prints the bound port on stdout.
-import { openDb, createRoom } from "../../server/db.js";
-import { startServer } from "../../server/server.js";
+// Child-process plan server for crash-survival tests: a crash must not take the
+// test runner down with it. Prints its port and the seeded plans as one JSON
+// line on stdout.
+import { startTestServer, seedPlan } from "../helpers/plan-harness.js";
 
-const db = openDb(":memory:");
-// A room whose stored document is corrupt, so loading it throws during upgrade.
-createRoom(db, { id: "corrupt", companyId: "acme", shareToken: "t", mode: "open-link", doc: {} });
-db.prepare("UPDATE rooms SET plan_json = '{' WHERE id = 'corrupt'").run();
-
-// Anonymous, but slow, so a client can fail its socket while auth is pending.
-const slowAnonAuth = {
-  mode: "stub",
-  verifySession: () => new Promise((resolve) => setTimeout(() => resolve(null), 100)),
-  requireAuth: (/** @type {any} */ _req, /** @type {any} */ res) => res.status(401).end(),
-  companyOf: () => null,
-  mountRoutes: () => {},
-};
-
-const server = await startServer({
-  db,
-  auth: slowAnonAuth,
-  seedRoom: { id: "r", companyId: "acme", shareToken: "t", mode: "open-link" },
-});
-console.log(`PORT=${new URL(server.httpUrl).port}`);
+const { db, httpUrl } = await startTestServer();
+const plan = seedPlan(db);
+// A plan whose stored document is corrupt, so loading it throws at admission.
+const corrupt = seedPlan(db);
+db.prepare("UPDATE plans SET plan_json = '{' WHERE id = ?").run(corrupt.planId);
+console.log(`READY ${JSON.stringify({ port: Number(new URL(httpUrl).port), plan, corrupt })}`);

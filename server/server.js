@@ -1,10 +1,11 @@
 // @ts-check
 /**
- * The rooms service: an express app (auth routes, POST /api/plans) plus a ws server.
- *   - A ws upgrade is rate limited, authorized against the room's metadata and
- *     blend policy (decideUpgrade), then admitted into a capacity slot.
- *   - Each active room has ONE authoritative document (room-hub.js); every op
- *     runs through applyOp (reduce -> validatePlan -> commit BEFORE broadcast).
+ * The plan service: an express app (POST /api/plans, GET /api/config, /health)
+ * plus a websocket server.
+ *   - Upgrades are Origin-checked and rate limited, then authenticated by a
+ *     first-message hello (upgrade.js, hello.js).
+ *   - Each active plan has ONE authoritative document (room-hub.js); admitted
+ *     sockets are served by connection.js.
  *   - Limits (limits.js) bound frames, documents, rates and connections.
  */
 
@@ -12,90 +13,51 @@ import { createServer } from "node:http";
 import { fileURLToPath } from "node:url";
 import { dirname, join as pathJoin } from "node:path";
 import express from "express";
-import { WebSocketServer } from "ws";
 
-import { loadPlanMeta, createPlan } from "./db.js";
-import { newSecret, hashSecret } from "./secrets.js";
 import { makeSecurityHeaders } from "./middleware/securityHeaders.js";
-import { applyOp } from "./rooms.js";
-import { createAuthProvider } from "./auth.js";
-import { LIMITS, createTokenBucket } from "./limits.js";
+import { LIMITS } from "./limits.js";
 import { createRoomHub } from "./room-hub.js";
 import { mountCreatePlan } from "./create-plan.js";
-import { createInitialState } from "../public/js/store.js";
-import { newId } from "../public/js/ids.js";
-import { PALETTE, paletteColour, pickColourIndex } from "../public/js/cursors.js";
+import { attachUpgrades } from "./upgrade.js";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
-
-/**
- * Decide a ws upgrade against the room's blend policy (poker's decideUpgrade shape).
- * @returns {{ ok: true, identity: "verified" | "claimed" } | { ok: false, code: number, msg: string }}
- */
-export function decideUpgrade(room, session, token) {
-  if (!room) return { ok: false, code: 404, msg: "No Room" };
-
-  if (room.mode === "company-only") {
-    if (!session) return { ok: false, code: 401, msg: "No Session" };
-    // Company scope: a valid session for a DIFFERENT company is a cross-company
-    // attempt — refuse, never leak.
-    if (session.company !== room.companyId) return { ok: false, code: 403, msg: "Wrong Company" };
-    return { ok: true, identity: "verified" };
-  }
-
-  // open-link: link-possession is the gate; identity is self-asserted.
-  if (token !== room.shareToken) return { ok: false, code: 403, msg: "Bad Token" };
-  const identity = session && session.company === room.companyId ? "verified" : "claimed";
-  return { ok: true, identity };
-}
-
-
-/** Reject a raw upgrade socket with an HTTP status line. */
-function refuse(/** @type {any} */ socket, /** @type {number} */ code, /** @type {string} */ msg) {
-  socket.write(`HTTP/1.1 ${code} ${msg}\r\n\r\n`);
-  socket.destroy();
-}
 
 /** Without a configured verifier, creation is refused rather than allowed. */
 const refuseAll = async () => /** @type {const} */ ({ ok: false, reason: "unavailable" });
 
+/** @param {any} db @param {any} limits @param {() => number} now @param {{ serveStatic: boolean, verifyTurnstile: any, turnstileSiteKey: string }} o */
+function createApp(db, limits, now, { serveStatic, verifyTurnstile, turnstileSiteKey }) {
+  const app = express();
+  app.disable("x-powered-by");
+  app.use(makeSecurityHeaders()); // first, so headers cover every response
+  app.get("/health", (/** @type {any} */ _req, /** @type {any} */ res) => res.json({ ok: true }));
+  mountCreatePlan(app, { db, limits, verifyTurnstile, siteKey: turnstileSiteKey, now });
+  if (serveStatic) app.use(express.static(pathJoin(__dirname, "..", "public")));
+  return app;
+}
+
 /**
  * Start the server. Each instance holds its own hub, so tests are isolated.
  * `limits` overrides individual LIMITS; `now` is the clock for every limiter.
+ * With no `allowedOrigins`, every websocket upgrade is refused.
  * @param {{
  *   db: import("better-sqlite3").Database,
  *   port?: number,
  *   serveStatic?: boolean,
- *   seedRoom?: { id: string, companyId: string, shareToken: string, mode: string } | null,
- *   auth?: any,
  *   host?: string,
  *   limits?: Partial<typeof LIMITS>,
  *   now?: () => number,
  *   verifyTurnstile?: import("./turnstile.js").TurnstileVerifier,
  *   turnstileSiteKey?: string,
+ *   allowedOrigins?: string[],
  * }} opts
  */
-export async function startServer({ db, port = 0, serveStatic = false, seedRoom = null, auth = null, host = "127.0.0.1", limits: overrides = {}, now = () => performance.now(), verifyTurnstile = refuseAll, turnstileSiteKey = "" }) {
-  const provider = auth ?? (await createAuthProvider(process.env));
+export async function startServer({ db, port = 0, serveStatic = false, host = "127.0.0.1", limits: overrides = {}, now = () => performance.now(), verifyTurnstile = refuseAll, turnstileSiteKey = "", allowedOrigins = [] }) {
   const limits = { ...LIMITS, ...overrides };
-  if (seedRoom && !loadPlanMeta(db, seedRoom.id)) {
-    createPlan(db, { id: seedRoom.id, teamSecret: seedRoom.shareToken, facilitatorHash: hashSecret(newSecret()), doc: createInitialState("2026-01-05"), now: Date.now() });
-  }
-
-  const app = express();
-  app.disable("x-powered-by");
-  app.use(makeSecurityHeaders()); // first, so headers cover every response
-  app.get("/health", (/** @type {any} */ _req, /** @type {any} */ res) => res.json({ ok: true }));
-  provider.mountRoutes(app);
-  mountCreatePlan(app, { db, limits, verifyTurnstile, siteKey: turnstileSiteKey, now });
-  if (serveStatic) app.use(express.static(pathJoin(__dirname, "..", "public")));
-
+  const app = createApp(db, limits, now, { serveStatic, verifyTurnstile, turnstileSiteKey });
   const httpServer = createServer(app);
-  // autoPong off: pongs go through the hub's backlog guard like every other send.
-  const wss = new WebSocketServer({ noServer: true, maxPayload: limits.maxFrameBytes, autoPong: false });
   const hub = createRoomHub({ db, limits });
-  const ctx = { db, provider, limits, now, hub, wss };
-  attachUpgrades(httpServer, ctx);
+  const { wss, unauthCount } = attachUpgrades(httpServer, { db, limits, now, hub, allowedOrigins: [...allowedOrigins] });
   const keepalive = setInterval(() => hub.sweepLiveness(), limits.pingIntervalMs);
   keepalive.unref();
 
@@ -109,145 +71,8 @@ export async function startServer({ db, port = 0, serveStatic = false, seedRoom 
         close: () => { clearInterval(keepalive); wss.close(); httpServer.close(); httpServer.closeAllConnections(); },
         cacheSize: hub.cacheSize,
         socketCount: hub.socketCount,
+        unauthCount,
       });
     });
   });
-}
-
-/**
- * The upgrade path, cheapest checks first: a process-wide rate bucket and the
- * pending ceiling (no db/auth work), then metadata-only authorization, then a
- * capacity reservation, and only then the handshake and the room document.
- * @param {import("node:http").Server} httpServer @param {any} ctx
- */
-function attachUpgrades(httpServer, ctx) {
-  const { db, provider, limits, now } = ctx;
-  const bucket = createTokenBucket({ rate: limits.upgradeRate, burst: limits.upgradeBurst, now });
-  let pending = 0;
-
-  const authorize = async (/** @type {any} */ req) => {
-    try {
-      const url = new URL(req.url ?? "/", "http://localhost");
-      const roomId = url.searchParams.get("room") ?? "";
-      const name = (url.searchParams.get("name") ?? "").trim().slice(0, limits.maxNameLength) || "guest";
-      const stored = loadPlanMeta(db, roomId);
-      const meta = stored && { companyId: "", mode: "open-link", shareToken: stored.teamSecret };
-      const session = await provider.verifySession(req.headers);
-      return { roomId, name, session, decision: decideUpgrade(meta, session, url.searchParams.get("token")) };
-    } finally {
-      pending--;
-    }
-  };
-
-  httpServer.on("upgrade", (req, socket, head) => {
-    socket.on("error", (e) => console.error("upgrade socket error:", e.message));
-    if (!bucket.take() || pending >= limits.maxPendingUpgrades) return refuse(socket, 503, "Busy");
-    pending++;
-    authorize(req)
-      .then((a) => admit(ctx, a, req, socket, head))
-      .catch((e) => { console.error("ws upgrade failed:", e); socket.destroy(); });
-  });
-}
-
-/** Admit an authorized upgrade into a reserved slot and attach it to its room. */
-function admit(/** @type {any} */ ctx, /** @type {any} */ a, /** @type {any} */ req, /** @type {any} */ socket, /** @type {any} */ head) {
-  const { hub, wss } = ctx;
-  if (!a.decision.ok) return refuse(socket, a.decision.code, a.decision.msg);
-  if (socket.destroyed) return;
-  if (!hub.reserve(a.roomId)) return refuse(socket, 503, "Room Full");
-  let attached = false;
-  socket.once("close", () => { if (!attached) hub.release(a.roomId); });
-  wss.handleUpgrade(req, socket, head, (/** @type {any} */ ws) => {
-    attached = true;
-    let room;
-    try {
-      room = hub.attach(a.roomId, ws);
-    } catch (e) {
-      console.error(`room ${a.roomId} could not be loaded:`, e);
-      hub.release(a.roomId);
-      ws.terminate();
-      return;
-    }
-    ws.meta = participantMeta(ctx, a, ws);
-    onConnection(ctx, ws, room);
-  });
-}
-
-/** Per-connection identity, colour and rate buckets. */
-function participantMeta(/** @type {any} */ { hub, limits, now }, /** @type {any} */ a, /** @type {any} */ ws) {
-  // The lowest palette index no other participant holds, so a leaver's colour
-  // is reused first and two participants never collide below palette size.
-  const used = hub.members(a.roomId).filter((/** @type {any} */ s) => s !== ws).map((/** @type {any} */ s) => s.meta.colourIndex);
-  const colourIndex = pickColourIndex(used, PALETTE.length);
-  return {
-    roomId: a.roomId, identity: a.decision.identity, name: a.name, session: a.session, id: newId("p"),
-    colourIndex, colour: paletteColour(colourIndex),
-    opBucket: createTokenBucket({ rate: limits.opRate, burst: limits.opBurst, now }),
-    cursorBucket: createTokenBucket({ rate: limits.cursorRate, burst: limits.cursorBurst, now }),
-    cursorVisible: false,
-  };
-}
-
-/** The room's participants, server-derived from its sockets; never plan state. */
-function broadcastPresence(/** @type {any} */ hub, /** @type {string} */ roomId) {
-  const participants = hub.members(roomId).map((/** @type {any} */ ws) => {
-    const m = ws.meta;
-    return { id: m.id, name: m.name, identity: m.identity, colour: m.colour };
-  });
-  hub.broadcast(roomId, { type: "presence", participants });
-}
-
-function onConnection(/** @type {any} */ ctx, /** @type {any} */ ws, /** @type {any} */ room) {
-  const { hub } = ctx;
-  const { roomId, identity } = ws.meta;
-  hub.send(ws, { type: "state", doc: room.doc, version: room.version, identity });
-  broadcastPresence(hub, roomId);
-  ws.on("error", (/** @type {Error} */ e) => console.error("ws socket error:", e.message));
-  ws.on("ping", (/** @type {Buffer} */ data) => hub.pong(ws, data));
-  ws.on("pong", () => hub.markAlive(ws));
-  ws.on("message", (/** @type {any} */ data) => {
-    try {
-      handleMessage(ctx, ws, room, data);
-    } catch (e) {
-      console.error("ws message handling failed:", e);
-    }
-  });
-  ws.on("close", () => { hub.detach(roomId, ws); broadcastPresence(hub, roomId); });
-}
-
-/**
- * Ephemeral cursor relay to the OTHER sockets: never touches the document. The
- * frame is rebuilt from {id, x, y | gone}. Positions spend the cursor bucket; a
- * 'gone' is relayed only for a cursor that is currently visible, so repeated
- * 'gone' frames cannot flood the room.
- */
-function relayCursor(/** @type {any} */ hub, /** @type {any} */ ws, /** @type {any} */ msg) {
-  const m = ws.meta;
-  if (msg.gone === true) {
-    if (!m.cursorVisible) return;
-    m.cursorVisible = false;
-    hub.broadcast(m.roomId, { type: "cursor", id: m.id, gone: true }, ws);
-    return;
-  }
-  if (!Number.isFinite(msg.x) || !Number.isFinite(msg.y) || !m.cursorBucket.take()) return;
-  m.cursorVisible = true;
-  hub.broadcast(m.roomId, { type: "cursor", id: m.id, x: msg.x, y: msg.y }, ws);
-}
-
-function handleMessage(/** @type {any} */ { db, hub, limits }, /** @type {any} */ ws, /** @type {any} */ room, /** @type {any} */ data) {
-  let msg;
-  try { msg = JSON.parse(data.toString()); } catch { return; }
-  if (msg === null || typeof msg !== "object" || Array.isArray(msg)) return;
-  if (msg.type === "cursor") return relayCursor(hub, ws, msg);
-  // opId is echoed in the ack/nack, so bound it before anything commits.
-  if (msg.type !== "op" || typeof msg.opId !== "string" || msg.opId.length > 64) return;
-  const nack = (/** @type {string} */ reason) => hub.send(ws, { type: "nack", opId: msg.opId, reason });
-  if (!ws.meta.opBucket.take()) return nack("too many changes, slow down");
-
-  const now = Date.now();
-  const result = applyOp(db, room, { type: msg.op?.type, payload: msg.op?.payload }, limits, { now, cutoff: now - limits.planIdleMs });
-  // The EFFECTIVE op is broadcast (the merged full payload for EDIT_STORY), so
-  // every client reduces a complete payload.
-  if (result.ok) hub.broadcast(ws.meta.roomId, { type: "op", opId: msg.opId, op: result.op, version: result.version });
-  else nack(result.reason);
 }

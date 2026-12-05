@@ -17,7 +17,7 @@ const opened = [];
 async function boot(extra = {}) {
   const db = openDb(":memory:");
   const server = await startServer({
-    db, serveStatic: false, auth: { mountRoutes() {}, verifySession: async () => null },
+    db, serveStatic: false,
     verifyTurnstile, turnstileSiteKey: "site-key-1", ...extra,
   });
   opened.push(server);
@@ -114,7 +114,7 @@ test("turnstile rejected -> 403, unavailable -> 503, nothing created", async () 
 
 test("without a configured verifier creation fails closed", async () => {
   const db = openDb(":memory:");
-  const server = await startServer({ db, serveStatic: false, auth: { mountRoutes() {}, verifySession: async () => null } });
+  const server = await startServer({ db, serveStatic: false });
   opened.push(server);
   const { status, json } = await post(server.httpUrl, valid);
   assert.deepEqual([status, json.error], [503, "turnstile_unavailable"]);

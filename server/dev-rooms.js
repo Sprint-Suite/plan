@@ -1,30 +1,30 @@
 // @ts-check
 /**
- * LOCAL DEV ONLY — a one-process two-client room for browser UAT (phase2-build1).
- * Serves the static app AND the rooms ws on port 3014, with a seeded open-link
- * "demo" room (room-creation UI needs the hub, which dev doesn't have). NOT a
- * production entrypoint — systemd uses server/start.js. In-memory db: fresh each
- * run. Open two browser tabs at:
- *   http://localhost:3014/?room=demo&token=demo&name=Alice
- *   http://localhost:3014/?room=demo&token=demo&name=Bob
+ * LOCAL DEV ONLY: serves the static app and the plan socket on port 3014 with
+ * one seeded plan, in an in-memory db that is fresh each run. Not a production
+ * entrypoint (systemd uses server/start.js). Prints the plan's team link.
  */
 
-import { openDb } from "./db.js";
+import { openDb, createPlan } from "./db.js";
+import { newPlanId, newSecret, hashSecret } from "./secrets.js";
 import { startServer } from "./server.js";
+import { createInitialState } from "../public/js/store.js";
 
+const PORT = 3014;
 const db = openDb(":memory:");
+const planId = newPlanId();
+const teamSecret = newSecret();
+createPlan(db, { id: planId, teamSecret, facilitatorHash: hashSecret(newSecret()), doc: createInitialState("2026-01-05"), now: Date.now() });
 const server = await startServer({
   db,
-  port: 3014,
+  port: PORT,
   serveStatic: true,
-  // Bind all interfaces so a Windows browser can reach the WSL2 dev server
-  // (a 127.0.0.1 bind is loopback-only and not forwarded across the WSL boundary).
+  // Bind all interfaces so a Windows browser can reach the WSL2 dev server.
   host: "0.0.0.0",
-  seedRoom: { id: "demo", companyId: "acme", shareToken: "demo", mode: "open-link" },
+  allowedOrigins: [`http://localhost:${PORT}`],
 });
-console.log(`DEV rooms+static on ${server.httpUrl}`);
-console.log(`  A: ${server.httpUrl}/?room=demo&token=demo&name=Alice`);
-console.log(`  B: ${server.httpUrl}/?room=demo&token=demo&name=Bob`);
+console.log(`DEV plan service on ${server.httpUrl}`);
+console.log(`  team link: ${server.httpUrl}/plan/${planId}#t=${teamSecret}`);
 
 for (const sig of ["SIGTERM", "SIGINT"]) {
   process.on(sig, () => { server.close(); db.close(); process.exit(0); });

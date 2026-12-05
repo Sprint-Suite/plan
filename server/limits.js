@@ -30,6 +30,11 @@ export const LIMITS = Object.freeze({
   // misses a whole interval without a pong is cut.
   pingIntervalMs: 30_000,
   planIdleMs: 30 * 24 * 3600 * 1000, // a plan with no edit for this long is closed
+  // Sockets that have upgraded but not yet been admitted by a hello.
+  helloTimeoutMs: 5000,
+  maxHelloBytes: 4096,
+  unauthPerAddress: 20,
+  unauthGlobal: 500,
 });
 
 /**
@@ -87,4 +92,33 @@ export function createWindowLimiter({ max, windowMs, now = Date.now }) {
     },
     size: () => events.size,
   };
+}
+
+/**
+ * Counts sockets that have upgraded but not been admitted. admit() returns a
+ * release function (idempotent, so every exit path may call it), or null when
+ * the per-key or global cap is reached.
+ * @param {{ perKey: number, global: number }} caps
+ */
+export function createUnauthGate({ perKey, global }) {
+  /** @type {Map<string, number>} */
+  const byKey = new Map();
+  let total = 0;
+  /** @param {string} key @returns {(() => void) | null} */
+  const admit = (key) => {
+    const held = byKey.get(key) ?? 0;
+    if (total >= global || held >= perKey) return null;
+    byKey.set(key, held + 1);
+    total++;
+    let released = false;
+    return () => {
+      if (released) return;
+      released = true;
+      total--;
+      const left = (byKey.get(key) ?? 1) - 1;
+      if (left > 0) byKey.set(key, left);
+      else byKey.delete(key);
+    };
+  };
+  return { admit, size: () => total };
 }
