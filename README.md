@@ -42,4 +42,6 @@ This project doubles as an AI-Directed Engineering case study: the product is bu
 
 ## Licence
 
-[AGPL-3.0](LICENSE). Read it, learn from it, fork it. If you deploy a modified version as a service, the AGPL requires you to share your changes.
+The source code is [AGPL-3.0](LICENSE). Read it, learn from it, fork it. If you deploy a modified version as a service, the AGPL requires you to share your changes.
+
+The hosted service at sprintplan.uk is used under the Sprint Suite Free Use Licence shown in the app. Those terms cover use of the hosted service only; they do not restrict your rights to this source code under the AGPL.
