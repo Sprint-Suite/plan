@@ -2,8 +2,6 @@
 
 A lightweight whiteboard that shows what your team can realistically deliver in the next 1-3 months, sprint by sprint, against your backlog.
 
-Part of the [Sprint Suite](https://sprintsuite.uk): [Sprintpoker](https://sprintpoker.uk) · [Sprintretro](https://sprintretro.uk) · [Sprintsignal](https://sprintsignal.uk) · [Sprintraid](https://sprintraid.uk) · Sprintplan (this app). A planning board reached through the Sprint Suite.
-
 ## What it does
 
 - Set your plan duration (1-3 months), sprint length (1-4 weeks), team velocity, and a buffer %
@@ -11,7 +9,7 @@ Part of the [Sprint Suite](https://sprintsuite.uk): [Sprintpoker](https://sprint
 - Drag stories into sprint containers and watch capacity update live
 - Over-committed sprints are flagged instantly (amber within 10% over, red beyond), never blocked
 - Export a plan summary as markdown, printable HTML, or CSV, including an over-commitment section so the risk is on the record
-- Your single-user plan runs client-side: your data stays in your browser (local storage + JSON export/import). Access is through the Sprint Suite.
+- Create a plan from the splash page (Turnstile-checked, no account) and share the board link with your team. The plan lives on the server at /plan/<id>.
 
 ## What it deliberately is not
 
@@ -19,7 +17,21 @@ No chat or video (Teams owns that). No Jira sync in v1 (import is on the roadmap
 
 ## Status
 
-**Live.** sprintplan.uk is deployed and in production over HTTPS. Access is through the Sprint Suite: open plan from the hub to use the single-user board, or join a colleague's shared room link to collaborate live (real-time cursors, presence, shared editing). See [docs/sprintplan-mvp-spec.md](docs/sprintplan-mvp-spec.md) for the locked scope.
+**Standalone.** Anonymous creation from the splash page, a shared board at `/plan/<id>`, live editing over a websocket. See [docs/sprintplan-mvp-spec.md](docs/sprintplan-mvp-spec.md) for the original scope and `docs/superpowers/specs/2026-12-05-standalone-plan-design.md` for the standalone design.
+
+## Run and deploy
+
+apache serves `public/` and proxies `/api/` and the websocket to the node service (`deploy/`). The service reads:
+
+| Variable | Notes |
+|---|---|
+| `PUBLIC_ORIGIN` | required; comma list of allowed origins |
+| `TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY` | required (secrets live in the systemd `EnvironmentFile`) |
+| `TURNSTILE_EXPECTED_HOSTNAME` | default `sprintplan.uk` |
+| `PORT`, `ROOMS_DB` | default 3014 and `data/rooms.db` |
+| `NODE_ENV` | `production` in the unit |
+
+Local development: `NODE_ENV=development TURNSTILE_TEST_BYPASS=1 PUBLIC_ORIGIN=http://localhost:3014 SERVE_STATIC=1 npm run rooms`. The bypass is refused for any other `NODE_ENV`. Never paste secrets into a command; generate or read them into a shell variable.
 
 ## AI-Directed Engineering
 

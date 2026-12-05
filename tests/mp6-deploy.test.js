@@ -7,6 +7,12 @@
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 
+import { readFileSync, mkdtempSync, rmSync } from "node:fs";
+import { spawn } from "node:child_process";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
+import { DEFAULT_CSP } from "../server/middleware/securityHeaders.js";
 import { startTestServer } from "./helpers/plan-harness.js";
 
 let db, server;
@@ -17,4 +23,60 @@ test("GET /health is 200 { ok: true } with no auth", async () => {
   const res = await fetch(`${server.httpUrl}/health`);
   assert.equal(res.status, 200);
   assert.deepEqual(await res.json(), { ok: true });
+});
+
+const read = (/** @type {string} */ f) => readFileSync(new URL(`../${f}`, import.meta.url), "utf8");
+const proxyConf = read("deploy/apache-sprintplan-rooms.conf");
+const vhostConf = read("deploy/sprintplan.uk.conf");
+
+test("apache proxy snippet: /api/ proxied, X-Real-IP overwritten, no Suite endpoints", () => {
+  assert.match(proxyConf, /^ProxyPass\s+\/api\/\s+http:\/\/127\.0\.0\.1:3014\/api\/$/m);
+  assert.match(proxyConf, /^RequestHeader set X-Real-IP "%\{REMOTE_ADDR\}s"$/m);
+  assert.match(proxyConf, /^RewriteRule .*ws:\/\/127\.0\.0\.1:3014\//m);
+  for (const gone of ["/auth/", "/auth-client/", "/rooms", "/api/heartbeat", "room="]) {
+    assert.ok(!proxyConf.includes(gone), `proxy snippet must not mention ${gone}`);
+  }
+});
+
+test("apache static vhost: board and privacy rewrites, Turnstile in the CSP", () => {
+  assert.match(vhostConf, /RewriteRule \^\/plan\/\[A-Za-z0-9_-\]\{22\}\$ \/board\.html \[L\]/);
+  assert.match(vhostConf, /RewriteRule \^\/privacy\$ \/privacy\.html \[L\]/);
+  const csps = vhostConf.match(/Content-Security-Policy "([^"]+)"/g) ?? [];
+  assert.ok(csps.length >= 1);
+  for (const line of csps) assert.ok(line.includes(`"${DEFAULT_CSP}"`), "vhost CSP must equal DEFAULT_CSP");
+});
+
+/** @param {Record<string, string>} env @returns {Promise<{ code: number | null, stderr: string }>} */
+function runStart(env) {
+  const dir = mkdtempSync(join(tmpdir(), "start-"));
+  return new Promise((resolve) => {
+    const child = spawn(process.execPath, ["server/start.js"], {
+      cwd: new URL("..", import.meta.url).pathname,
+      env: { PATH: process.env.PATH ?? "", ROOMS_DB: join(dir, "plans.db"), PORT: "0", ...env },
+    });
+    let stderr = "";
+    child.stderr.on("data", (d) => { stderr += d; });
+    const timer = setTimeout(() => child.kill("SIGKILL"), 10000);
+    child.on("close", (code) => { clearTimeout(timer); rmSync(dir, { recursive: true, force: true }); resolve({ code, stderr }); });
+  });
+}
+
+test("start.js refuses to start without PUBLIC_ORIGIN", async () => {
+  const { code, stderr } = await runStart({ NODE_ENV: "development", TURNSTILE_TEST_BYPASS: "1" });
+  assert.equal(code, 1);
+  assert.match(stderr, /PUBLIC_ORIGIN/);
+});
+
+test("start.js refuses the Turnstile bypass unless NODE_ENV is development or test", async () => {
+  for (const extra of [{ NODE_ENV: "production" }, {}]) {
+    const { code, stderr } = await runStart({ PUBLIC_ORIGIN: "https://sprintplan.uk", TURNSTILE_TEST_BYPASS: "1", ...extra });
+    assert.equal(code, 1);
+    assert.match(stderr, /TURNSTILE_TEST_BYPASS/);
+  }
+});
+
+test("start.js names a missing Turnstile key", async () => {
+  const { code, stderr } = await runStart({ NODE_ENV: "production", PUBLIC_ORIGIN: "https://sprintplan.uk" });
+  assert.equal(code, 1);
+  assert.match(stderr, /TURNSTILE_SITE_KEY/);
 });
