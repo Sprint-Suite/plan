@@ -16,7 +16,7 @@ import express from "express";
 
 import { makeSecurityHeaders } from "./middleware/securityHeaders.js";
 import { LIMITS } from "./limits.js";
-import { createRoomHub } from "./room-hub.js";
+import { createRoomHub, sweepIdlePlans } from "./room-hub.js";
 import { mountCreatePlan } from "./create-plan.js";
 import { attachUpgrades } from "./upgrade.js";
 
@@ -36,9 +36,19 @@ function createApp(db, limits, now, { serveStatic, verifyTurnstile, turnstileSit
   return app;
 }
 
+/** A failed sweep is logged; the next interval tries again. @param {Parameters<typeof sweepIdlePlans>[0]} opts */
+function sweepSafely(opts) {
+  try {
+    sweepIdlePlans(opts);
+  } catch (e) {
+    console.error("idle sweep failed:", e instanceof Error ? e.message : e);
+  }
+}
+
 /**
  * Start the server. Each instance holds its own hub, so tests are isolated.
- * `limits` overrides individual LIMITS; `now` is the clock for every limiter.
+ * `limits` overrides individual LIMITS; `now` is the monotonic clock for every
+ * limiter; `wallNow` is the wall clock for plan edit times and idle expiry.
  * With no `allowedOrigins`, every websocket upgrade is refused.
  * @param {{
  *   db: import("better-sqlite3").Database,
@@ -47,19 +57,22 @@ function createApp(db, limits, now, { serveStatic, verifyTurnstile, turnstileSit
  *   host?: string,
  *   limits?: Partial<typeof LIMITS>,
  *   now?: () => number,
+ *   wallNow?: () => number,
  *   verifyTurnstile?: import("./turnstile.js").TurnstileVerifier,
  *   turnstileSiteKey?: string,
  *   allowedOrigins?: string[],
  * }} opts
  */
-export async function startServer({ db, port = 0, serveStatic = false, host = "127.0.0.1", limits: overrides = {}, now = () => performance.now(), verifyTurnstile = refuseAll, turnstileSiteKey = "", allowedOrigins = [] }) {
+export async function startServer({ db, port = 0, serveStatic = false, host = "127.0.0.1", limits: overrides = {}, now = () => performance.now(), wallNow = Date.now, verifyTurnstile = refuseAll, turnstileSiteKey = "", allowedOrigins = [] }) {
   const limits = { ...LIMITS, ...overrides };
   const app = createApp(db, limits, now, { serveStatic, verifyTurnstile, turnstileSiteKey });
   const httpServer = createServer(app);
   const hub = createRoomHub({ db, limits });
-  const { wss, unauthCount } = attachUpgrades(httpServer, { db, limits, now, hub, allowedOrigins: [...allowedOrigins] });
+  const { wss, unauthCount } = attachUpgrades(httpServer, { db, limits, now, wallNow, hub, allowedOrigins: [...allowedOrigins] });
   const keepalive = setInterval(() => hub.sweepLiveness(), limits.pingIntervalMs);
   keepalive.unref();
+  const idleSweep = setInterval(() => sweepSafely({ hub, db, now: wallNow(), limits }), limits.idleSweepMs);
+  idleSweep.unref();
 
   return new Promise((resolve) => {
     httpServer.listen(port, host, () => {
@@ -68,10 +81,11 @@ export async function startServer({ db, port = 0, serveStatic = false, host = "1
       resolve({
         url: `ws://${reachHost}:${addr.port}`,
         httpUrl: `http://${reachHost}:${addr.port}`,
-        close: () => { clearInterval(keepalive); wss.close(); httpServer.close(); httpServer.closeAllConnections(); },
+        close: () => { clearInterval(keepalive); clearInterval(idleSweep); wss.close(); httpServer.close(); httpServer.closeAllConnections(); },
         cacheSize: hub.cacheSize,
         socketCount: hub.socketCount,
         unauthCount,
+        hub,
       });
     });
   });

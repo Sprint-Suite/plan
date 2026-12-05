@@ -28,8 +28,10 @@ function refuseHello(/** @type {any} */ hub, /** @type {any} */ ws, /** @type {s
   ws.close(1008);
 }
 
-/** Lazy expiry hook: an expired plan found at admission is deleted through the hub here once hub.close exists. */
-function closeExpiredPlan(/** @type {any} */ _ctx, /** @type {string} */ _planId) {}
+/** An expired plan found at admission is deleted through the hub, like the sweep would. */
+function closeExpiredPlan(/** @type {any} */ ctx, /** @type {string} */ planId) {
+  ctx.hub.close(planId, { idleCutoff: ctx.wallNow() - ctx.limits.planIdleMs });
+}
 
 /**
  * Attach the upgrade handler. Returns the unauthenticated-socket count, for tests.
@@ -96,32 +98,33 @@ function onHello(ctx, ws, raw, release) {
   const msg = parseHello(raw, limits);
   if (!msg) return refuseHello(hub, ws, "not_found");
   if (!hub.reserve(msg.planId)) return refuseHello(hub, ws, "busy");
-  let entered = false;
+  // attach consumes the reservation, so entered is set the moment it succeeds.
+  const slot = { entered: false };
   try {
-    entered = admitAndEnter(ctx, ws, msg);
+    admitAndEnter(ctx, ws, msg, slot);
   } finally {
-    if (!entered) hub.release(msg.planId);
+    if (slot.entered) release();
+    else hub.release(msg.planId);
   }
-  if (entered) release();
 }
 
-/** @param {any} ctx @param {any} ws @param {import("./hello.js").HelloMsg} msg @returns {boolean} entered */
-function admitAndEnter(ctx, ws, msg) {
-  const result = admitHello(ctx.db, msg, { now: Date.now(), limits: ctx.limits });
+/** @param {any} ctx @param {any} ws @param {import("./hello.js").HelloMsg} msg @param {{ entered: boolean }} slot */
+function admitAndEnter(ctx, ws, msg, slot) {
+  const result = admitHello(ctx.db, msg, { now: ctx.wallNow(), limits: ctx.limits });
   if (!result.ok) {
     if (result.reason === "expired") closeExpiredPlan(ctx, msg.planId);
     refuseHello(ctx.hub, ws, result.reason === "expired" ? "not_found" : result.reason);
-    return false;
+    return;
   }
-  return enterRoom(ctx, ws, msg.planId, result);
+  enterRoom(ctx, ws, msg.planId, result, slot);
 }
 
 /**
- * Everything that can fail runs before attach, so a failure never leaves a
- * socket in the hub. Returns false (socket terminated) if the plan cannot be loaded.
- * @param {any} ctx @param {any} ws @param {string} planId @param {any} admitted
+ * Everything that can fail runs before attach; a failure there terminates the
+ * socket with the reservation still held. A throw after attach detaches it.
+ * @param {any} ctx @param {any} ws @param {string} planId @param {any} admitted @param {{ entered: boolean }} slot
  */
-function enterRoom(ctx, ws, planId, admitted) {
+function enterRoom(ctx, ws, planId, admitted, slot) {
   const { db, hub } = ctx;
   let room;
   let welcome;
@@ -132,9 +135,14 @@ function enterRoom(ctx, ws, planId, admitted) {
   } catch (e) {
     console.error(`plan ${planId} could not be entered:`, e instanceof Error ? e.message : e);
     ws.terminate();
-    return false;
+    return;
   }
-  hub.send(ws, welcome);
-  onConnection(ctx, ws, room);
-  return true;
+  slot.entered = true;
+  try {
+    hub.send(ws, welcome);
+    onConnection(ctx, ws, room);
+  } catch (e) {
+    hub.detach(planId, ws);
+    throw e;
+  }
 }

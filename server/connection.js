@@ -76,7 +76,7 @@ function relayCursor(/** @type {any} */ hub, /** @type {any} */ ws, /** @type {a
 }
 
 /** Unknown types, including a repeated hello, are ignored. */
-function handleMessage(/** @type {any} */ { db, hub, limits }, /** @type {any} */ ws, /** @type {any} */ room, /** @type {any} */ data) {
+function handleMessage(/** @type {any} */ { db, hub, limits, wallNow }, /** @type {any} */ ws, /** @type {any} */ room, /** @type {any} */ data) {
   let msg;
   try { msg = JSON.parse(data.toString()); } catch { return; }
   if (msg === null || typeof msg !== "object" || Array.isArray(msg)) return;
@@ -86,10 +86,11 @@ function handleMessage(/** @type {any} */ { db, hub, limits }, /** @type {any} *
   const nack = (/** @type {string} */ reason) => hub.send(ws, { type: "nack", opId: msg.opId, reason });
   if (!ws.meta.opBucket.take()) return nack("too many changes, slow down");
 
-  const now = Date.now();
+  const now = wallNow();
   const result = applyOp(db, room, { type: msg.op?.type, payload: msg.op?.payload }, limits, { now, cutoff: now - limits.planIdleMs });
+  // A gone or expired plan is closed for everyone, never nacked as if live.
+  if (!result.ok) return "closed" in result ? hub.close(ws.meta.roomId) : nack(result.reason);
   // The EFFECTIVE op is broadcast (the merged full payload for EDIT_STORY), so
   // every client reduces a complete payload.
-  if (result.ok) hub.broadcast(ws.meta.roomId, { type: "op", opId: msg.opId, op: result.op, version: result.version });
-  else nack(result.reason);
+  hub.broadcast(ws.meta.roomId, { type: "op", opId: msg.opId, op: result.op, version: result.version });
 }

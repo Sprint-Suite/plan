@@ -30,6 +30,7 @@ export const LIMITS = Object.freeze({
   // misses a whole interval without a pong is cut.
   pingIntervalMs: 30_000,
   planIdleMs: 30 * 24 * 3600 * 1000, // a plan with no edit for this long is closed
+  idleSweepMs: 3_600_000,
   // Sockets that have upgraded but not yet been admitted by a hello.
   helloTimeoutMs: 5000,
   maxHelloBytes: 4096,
