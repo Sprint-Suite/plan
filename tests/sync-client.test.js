@@ -46,7 +46,7 @@ function stateFrame(version) {
   return { type: "state", doc, version };
 }
 
-test("interface mirrors createStore: getState / dispatch / subscribe", () => {
+test("provides the Store interface the views use: getState / dispatch / subscribe", () => {
   const { store } = joined();
   assert.equal(typeof store.getState, "function");
   assert.equal(typeof store.dispatch, "function");

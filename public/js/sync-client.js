@@ -2,8 +2,8 @@
 /**
  * The room store: the client side of a plan's websocket.
  *
- * createRoomStore returns the same { getState, dispatch, subscribe } shape as
- * createStore, so every view module works with it unchanged. The model is
+ * createRoomStore provides the { getState, dispatch, subscribe } Store interface
+ * (store.js) the view modules use. The model is
  * server-authoritative and pessimistic: a dispatch sends an op and waits; the
  * store changes only when the server broadcasts the applied op back.
  *

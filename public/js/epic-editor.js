@@ -13,7 +13,7 @@ import { isNonEmptyTitle } from "./validate.js";
 import { PALETTE } from "./epic-palette.js";
 
 /**
- * @param {ReturnType<import("./store.js").createStore>} store
+ * @param {import("./store.js").Store} store
  * @param {string | null} [epicId]
  */
 export function openEpicEditor(store, epicId = null) {
