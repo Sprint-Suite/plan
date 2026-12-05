@@ -26,25 +26,32 @@ test("GET /health is 200 { ok: true } with no auth", async () => {
 });
 
 const read = (/** @type {string} */ f) => readFileSync(new URL(`../${f}`, import.meta.url), "utf8");
-const proxyConf = read("deploy/apache-sprintplan-rooms.conf");
+const proxyConf = read("deploy/sprintplan.uk-le-ssl.conf");
 const vhostConf = read("deploy/sprintplan.uk.conf");
 
-test("apache proxy snippet: /api/ proxied, X-Real-IP overwritten, no Suite endpoints", () => {
-  assert.match(proxyConf, /^ProxyPass\s+\/api\/\s+http:\/\/127\.0\.0\.1:3014\/api\/$/m);
-  assert.match(proxyConf, /^RequestHeader set X-Real-IP "%\{REMOTE_ADDR\}s"$/m);
-  assert.match(proxyConf, /^RewriteRule .*ws:\/\/127\.0\.0\.1:3014\//m);
+test("apache :443 vhost: /api/ proxied, X-Real-IP overwritten, no Suite endpoints", () => {
+  assert.match(proxyConf, /^\s*ProxyPass\s+\/api\/\s+http:\/\/127\.0\.0\.1:3014\/api\/$/m);
+  assert.match(proxyConf, /^\s*RequestHeader set X-Real-IP "%\{REMOTE_ADDR\}s"$/m);
+  assert.match(proxyConf, /^\s*RewriteRule .*ws:\/\/127\.0\.0\.1:3014\//m);
   for (const gone of ["/auth/", "/auth-client/", "/rooms", "/api/heartbeat", "room="]) {
-    assert.ok(!proxyConf.includes(gone), `proxy snippet must not mention ${gone}`);
+    assert.ok(!proxyConf.includes(gone), `the :443 vhost must not mention ${gone}`);
   }
 });
 
-test("apache static vhost: board and privacy rewrites, Turnstile in the CSP", () => {
+for (const [name, conf] of [["static", vhostConf], [":443", proxyConf]]) {
+  test(`apache ${name} vhost: board and privacy rewrites, Turnstile in the CSP`, () => {
+    assertVhostBasics(conf);
+  });
+}
+
+/** @param {string} vhostConf */
+function assertVhostBasics(vhostConf) {
   assert.match(vhostConf, /RewriteRule \^\/plan\/\[A-Za-z0-9_-\]\{22\}\$ \/board\.html \[L\]/);
   assert.match(vhostConf, /RewriteRule \^\/privacy\$ \/privacy\.html \[L\]/);
   const csps = vhostConf.match(/Content-Security-Policy "([^"]+)"/g) ?? [];
   assert.ok(csps.length >= 1);
   for (const line of csps) assert.ok(line.includes(`"${DEFAULT_CSP}"`), "vhost CSP must equal DEFAULT_CSP");
-});
+}
 
 /** @param {Record<string, string>} env @returns {Promise<{ code: number | null, stderr: string }>} */
 function runStart(env) {
