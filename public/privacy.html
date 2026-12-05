@@ -5,11 +5,14 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Sprint Plan: privacy</title>
     <link rel="stylesheet" href="/css/instrument-core.css" />
+    <link rel="stylesheet" href="/css/landing.css" />
     <link rel="stylesheet" href="/css/plan.css" />
   </head>
-  <body class="ins plan-page" data-app="plan">
-    <header class="splash-header">
-      <a class="brand" href="/"><span>sprintplan</span></a>
+  <body class="ins landing" data-app="plan">
+    <header class="lp-header">
+      <div class="lp-wrap lp-header__inner">
+        <a class="lp-brand" href="/"><span class="lp-brand__mark" aria-hidden="true">◆</span> Sprintplan</a>
+      </div>
     </header>
 
     <!-- The single copy of the privacy text. privacy-modal.js reads every h2, p and ul
@@ -71,10 +74,13 @@
         <a href="https://ico.org.uk/make-a-complaint/">ico.org.uk</a>.</p>
     </main>
 
-    <footer class="splash-footer">
-      <nav aria-label="Legal">
-        <a href="https://sprintsuite.uk/license" data-licence-modal>License Terms</a>
-      </nav>
+    <footer class="lp-wrap">
+      <div class="lp-footer">
+        <p></p>
+        <nav aria-label="Legal">
+          <a href="https://sprintsuite.uk/license" data-licence-modal>License Terms</a>
+        </nav>
+      </div>
     </footer>
 
     <script type="module" src="/js/licence-modal.js"></script>

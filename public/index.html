@@ -6,48 +6,141 @@
     <title>Sprint Plan: plan a quarter of sprints together</title>
     <meta name="description" content="Lay out epics and stories across sprints with your team on one shared board. No sign-up: create a plan and share the link." />
     <link rel="stylesheet" href="/css/instrument-core.css" />
+    <link rel="stylesheet" href="/css/landing.css" />
     <link rel="stylesheet" href="/css/plan.css" />
   </head>
-  <body class="ins plan-page" data-app="plan">
-    <header class="splash-header">
-      <p class="brand">
-        <svg class="mk" width="22" height="22" aria-hidden="true"><use href="/illos/glyphs.svg#glyph-plan" /></svg>
-        <span>sprintplan</span>
-      </p>
+  <body class="ins landing" data-app="plan">
+    <header class="lp-header">
+      <div class="lp-wrap lp-header__inner">
+        <span class="lp-brand"><span class="lp-brand__mark" aria-hidden="true">◆</span> Sprintplan</span>
+        <a class="lp-header__suite" href="https://sprintsuite.uk/">part of Sprint Suite</a>
+      </div>
     </header>
 
-    <main class="splash-main">
-      <section class="splash-intro">
-        <h1>Plan the quarter together</h1>
-        <p>Lay out epics and stories across sprints on one shared board. Everyone with the link edits it live. No sign-up, no install.</p>
+    <main class="lp-wrap">
+      <div class="lp-hero">
+        <section class="lp-intro" aria-labelledby="splash-title">
+          <h1 id="splash-title">
+            <span class="lp-eyebrow">Free sprint planning board</span>
+            <span>Plan the quarter.</span>
+            <span>Know what fits.</span>
+          </h1>
+          <p class="lp-lede">Lay out epics and stories across sprints on one shared board. No sign-up, no install.</p>
+          <ul class="lp-facts">
+            <li>
+              <svg class="lp-icon" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M10 14a4 4 0 0 0 5.66 0l3-3a4 4 0 0 0-5.66-5.66l-1 1" />
+                <path d="M14 10a4 4 0 0 0-5.66 0l-3 3a4 4 0 0 0 5.66 5.66l1-1" />
+              </svg>
+              Share one link with your team
+            </li>
+            <li>
+              <svg class="lp-icon" viewBox="0 0 24 24" aria-hidden="true">
+                <circle cx="12" cy="12" r="8.5" />
+                <path d="M12 7.5V12l3 2" />
+              </svg>
+              Plans are deleted after 30 days without edits
+            </li>
+          </ul>
+          <div class="lp-sprints" aria-hidden="true">
+            <div class="lp-spr">
+              <span class="lp-spr__head">Sprint 1 <b>16/18</b></span>
+              <span class="lp-cap"><i style="width: 89%"></i></span>
+              <span class="lp-chip" data-epic-colour="plum"><span></span><em>5</em></span>
+              <span class="lp-chip" data-epic-colour="plum"><span></span><em>8</em></span>
+              <span class="lp-chip" data-epic-colour="teal"><span></span><em>3</em></span>
+            </div>
+            <div class="lp-spr">
+              <span class="lp-spr__head">Sprint 2 <b>21/18</b></span>
+              <span class="lp-cap lp-cap--over"><i style="width: 100%"></i></span>
+              <span class="lp-chip" data-epic-colour="indigo"><span></span><em>8</em></span>
+              <span class="lp-chip" data-epic-colour="teal"><span></span><em>5</em></span>
+              <span class="lp-chip" data-epic-colour="indigo"><span></span><em>8</em></span>
+            </div>
+            <div class="lp-spr">
+              <span class="lp-spr__head">Sprint 3 <b>8/18</b></span>
+              <span class="lp-cap"><i style="width: 44%"></i></span>
+              <span class="lp-chip" data-epic-colour="green"><span></span><em>5</em></span>
+              <span class="lp-chip" data-epic-colour="magenta"><span></span><em>3</em></span>
+            </div>
+          </div>
+        </section>
+
+        <div class="lp-side">
+          <section class="lp-panel" aria-labelledby="create-title">
+            <h2 id="create-title">Start a plan</h2>
+            <form id="create-plan-form" class="lp-form" novalidate aria-describedby="create-error">
+              <div class="lp-field">
+                <label for="plan-name-input">Plan name</label>
+                <input type="text" id="plan-name-input" placeholder="Q1 delivery plan" autocomplete="off" maxlength="80" required />
+              </div>
+              <div class="lp-field">
+                <label for="your-name-input">Your name</label>
+                <input type="text" id="your-name-input" placeholder="Your name" autocomplete="name" maxlength="40" required />
+              </div>
+              <div class="lp-field">
+                <span id="board-file-title" class="lp-field__label">Start from a saved board <span class="lp-opt">(optional)</span></span>
+                <div class="lp-file-row">
+                  <label class="lp-file">
+                    <input type="file" id="board-file-input" accept=".json,application/json" aria-labelledby="board-file-title" aria-describedby="board-file-name" />
+                    <span class="lp-file__choose" aria-hidden="true">Choose file</span>
+                    <span id="board-file-name" class="lp-file__name">No file chosen</span>
+                  </label>
+                  <button type="button" id="board-file-remove" class="lp-btn-outline" hidden>Remove</button>
+                </div>
+                <label class="check" id="use-saved-row" hidden>
+                  <input type="checkbox" id="use-saved-input" />
+                  <span>Start from the plan saved in this browser</span>
+                </label>
+              </div>
+              <div id="turnstile-widget" class="lp-turnstile"></div>
+              <button id="create-plan-button" class="lp-btn-primary" type="submit" disabled>
+                <span>Create plan</span>
+                <svg class="lp-icon lp-icon--arrow" viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M5 12h14M13 6l6 6-6 6" />
+                </svg>
+              </button>
+              <p id="create-error" class="lp-error" role="alert" hidden></p>
+            </form>
+          </section>
+        </div>
+      </div>
+
+      <section class="lp-about" aria-labelledby="how-title">
+        <h2 id="how-title">How a Sprintplan board works</h2>
+        <ol class="lp-steps">
+          <li>
+            <h3>Create a plan</h3>
+            <p>Name the plan and set the start date, sprint length and velocity. Sprints appear on their own.</p>
+          </li>
+          <li>
+            <h3>Share one link</h3>
+            <p>Your team joins from the link and edits the same board live. No account, no install.</p>
+          </li>
+          <li>
+            <h3>Plan what fits</h3>
+            <p>Drag stories into sprints. Each sprint shows its load, and over-commitment is flagged straight away.</p>
+          </li>
+        </ol>
       </section>
 
-      <section class="splash-panel" aria-labelledby="create-title">
-        <h2 id="create-title">Start a plan</h2>
-        <form id="create-plan-form" class="splash-form" novalidate>
-          <label class="field-label" for="plan-name-input">Plan name</label>
-          <input class="input" type="text" id="plan-name-input" placeholder="Q1 delivery plan" autocomplete="off" maxlength="80" required />
-          <label class="field-label" for="your-name-input">Your name</label>
-          <input class="input" type="text" id="your-name-input" placeholder="Your name" autocomplete="name" maxlength="40" required />
-          <label class="field-label" for="board-file-input">Start from a saved board file (optional)</label>
-          <input class="input" type="file" id="board-file-input" accept=".json,application/json" />
-          <label class="check" id="use-saved-row" hidden>
-            <input type="checkbox" id="use-saved-input" />
-            <span>Start from the plan saved in this browser</span>
-          </label>
-          <div id="turnstile-widget" class="splash-turnstile"></div>
-          <button id="create-plan-button" class="btn btn-pri" type="submit" disabled>Create plan</button>
-          <p id="create-error" class="splash-error" role="alert" hidden></p>
-        </form>
+      <section class="lp-about" aria-labelledby="what-title">
+        <h2 id="what-title">What is a sprint plan?</h2>
+        <p>A sprint plan lays a quarter's work out sprint by sprint, so the team can see what is realistic before committing to it. Sprintplan groups stories under epics, totals story points against each sprint's capacity, and shows which stories depend on others.</p>
+        <p>It is free and private by design. A plan is deleted 30 days after its last edit, and the Facilitator can close it at any time. Before it goes, you can export it as Markdown, printable HTML, CSV, or copy it straight into Confluence.</p>
       </section>
+
+      <!-- More free tools: Task 6 -->
     </main>
 
-    <footer class="splash-footer">
-      <p>This page uses Cloudflare Turnstile to check you're human.</p>
-      <nav aria-label="Legal">
-        <a href="/privacy" data-privacy-modal>Privacy</a>
-        <a href="https://sprintsuite.uk/license" data-licence-modal>License Terms</a>
-      </nav>
+    <footer class="lp-wrap">
+      <div class="lp-footer">
+        <p>This page uses Cloudflare Turnstile to check you're human.</p>
+        <nav aria-label="Legal">
+          <a href="/privacy" data-privacy-modal>Privacy</a>
+          <a href="https://sprintsuite.uk/license" data-licence-modal>License Terms</a>
+        </nav>
+      </div>
     </footer>
 
     <script type="module" src="/js/splash-page.js"></script>

@@ -69,3 +69,8 @@ export function enterPlanUrl(c, name, { local, tab }) {
   saveNewPlanSecrets(tab, c.planId, c);
   return `/plan/${c.planId}#f=${c.facilitatorSecret}`;
 }
+
+/** What the board-file zone shows for the chosen file name. @param {string | null} name */
+export function fileZoneLabel(name) {
+  return name ? { text: name, canRemove: true } : { text: "No file chosen", canRemove: false };
+}

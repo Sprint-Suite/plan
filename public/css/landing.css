@@ -241,6 +241,25 @@
   display: grid;
   gap: 8px;
 }
+.ins .lp-field > label:not(.check) {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--lp-deep);
+}
+.ins .lp-field input:not([type='file']):not([type='checkbox']) {
+  width: 100%;
+  min-height: 52px;
+  padding: 12px 14px;
+  font: inherit;
+  font-size: 16px;
+  color: var(--lp-deep);
+  background: var(--lp-input-bg);
+  border: 1px solid var(--lp-input-border);
+  border-radius: 10px;
+  transition:
+    border-color var(--lp-ease),
+    box-shadow var(--lp-ease);
+}
 .ins .lp-field input::placeholder {
   color: var(--lp-muted);
 }
@@ -621,4 +640,8 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.ins .privacy-page h1 {
+  font-size: 2rem;
 }

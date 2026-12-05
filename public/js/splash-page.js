@@ -3,7 +3,7 @@
 
 import { mountTurnstile } from "./turnstile-widget.js";
 import { safeStorage, readItem } from "./session.js";
-import { SAVED_BOARD_KEY, savedBoardFromStorage, savedBoardFromFile, createErrorMessage, enterPlanUrl } from "./splash.js";
+import { SAVED_BOARD_KEY, savedBoardFromStorage, savedBoardFromFile, createErrorMessage, enterPlanUrl, fileZoneLabel } from "./splash.js";
 
 const VERIFY_COPY = "Verification couldn't load. Check any content blocker for challenges.cloudflare.com, then reload.";
 
@@ -16,6 +16,8 @@ const fileInput = /** @type {HTMLInputElement} */ ($("board-file-input"));
 const savedBox = /** @type {HTMLInputElement} */ ($("use-saved-input"));
 const button = /** @type {HTMLButtonElement} */ ($("create-plan-button"));
 const errorEl = $("create-error");
+const fileName = $("board-file-name");
+const fileRemove = $("board-file-remove");
 
 /** @type {string | null} */
 let turnstileToken = null;
@@ -111,6 +113,13 @@ async function createPlan(event) {
   await postPlan({ planName, yourName, turnstileToken, plan: board.plan }, board.plan !== undefined, yourName);
 }
 
+/** Show the chosen file's name, and Remove only when there is one. Call after any change to the file input. */
+function syncFileZone() {
+  const { text, canRemove } = fileZoneLabel(fileInput.files?.[0]?.name ?? null);
+  fileName.textContent = text;
+  fileRemove.hidden = !canRemove;
+}
+
 function offerSavedBoard() {
   if (savedBoardFromStorage(readItem(safeStorage(() => localStorage), SAVED_BOARD_KEY)).ok) $("use-saved-row").hidden = false;
 }
@@ -118,9 +127,16 @@ function offerSavedBoard() {
 form.addEventListener("submit", createPlan);
 fileInput.addEventListener("change", () => {
   if (fileInput.files?.length) savedBox.checked = false;
+  syncFileZone();
+});
+fileRemove.addEventListener("click", () => {
+  fileInput.value = "";
+  syncFileZone();
+  fileInput.focus();
 });
 savedBox.addEventListener("change", () => {
   if (savedBox.checked) fileInput.value = "";
+  syncFileZone();
 });
 offerSavedBoard();
 syncButton();
