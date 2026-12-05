@@ -1,15 +1,57 @@
 <!doctype html>
-<html lang="en">
+<html lang="en-GB">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Sprint Plan</title>
+    <title>Sprint Plan: plan a quarter of sprints together</title>
+    <meta name="description" content="Lay out epics and stories across sprints with your team on one shared board. No sign-up: create a plan and share the link." />
     <link rel="stylesheet" href="/css/instrument-core.css" />
     <link rel="stylesheet" href="/css/plan.css" />
   </head>
-  <body class="ins plan-page">
-    <main class="not-found">
-      <p>Sprint Plan — splash page coming.</p>
+  <body class="ins plan-page" data-app="plan">
+    <header class="splash-header">
+      <p class="brand">
+        <svg class="mk" width="22" height="22" aria-hidden="true"><use href="/illos/glyphs.svg#glyph-plan" /></svg>
+        <span>sprintplan</span>
+      </p>
+    </header>
+
+    <main class="splash-main">
+      <section class="splash-intro">
+        <h1>Plan the quarter together</h1>
+        <p>Lay out epics and stories across sprints on one shared board. Everyone with the link edits it live. No sign-up, no install.</p>
+      </section>
+
+      <section class="splash-panel" aria-labelledby="create-title">
+        <h2 id="create-title">Start a plan</h2>
+        <form id="create-plan-form" class="splash-form" novalidate>
+          <label class="field-label" for="plan-name-input">Plan name</label>
+          <input class="input" type="text" id="plan-name-input" placeholder="Q1 delivery plan" autocomplete="off" maxlength="80" required />
+          <label class="field-label" for="your-name-input">Your name</label>
+          <input class="input" type="text" id="your-name-input" placeholder="Your name" autocomplete="name" maxlength="40" required />
+          <label class="field-label" for="board-file-input">Start from a saved board file (optional)</label>
+          <input class="input" type="file" id="board-file-input" accept=".json,application/json" />
+          <label class="check" id="use-saved-row" hidden>
+            <input type="checkbox" id="use-saved-input" />
+            <span>Start from the plan saved in this browser</span>
+          </label>
+          <div id="turnstile-widget" class="splash-turnstile"></div>
+          <button id="create-plan-button" class="btn btn-pri" type="submit" disabled>Create plan</button>
+          <p id="create-error" class="splash-error" role="alert" hidden></p>
+        </form>
+      </section>
     </main>
+
+    <footer class="splash-footer">
+      <p>This page uses Cloudflare Turnstile to check you're human.</p>
+      <nav aria-label="Legal">
+        <a href="/privacy" data-privacy-modal>Privacy</a>
+        <a href="https://sprintsuite.uk/license" data-licence-modal>License Terms</a>
+      </nav>
+    </footer>
+
+    <script type="module" src="/js/splash-page.js"></script>
+    <script type="module" src="/js/licence-modal.js"></script>
+    <script type="module" src="/js/privacy-modal.js"></script>
   </body>
 </html>

@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 
 import {
   planIdFromPath, readAndStripFragment, buildHello,
-  loadToken, saveToken, clearToken, loadName, saveName,
+  loadToken, saveToken, clearToken, loadName, saveName, takeNewPlanSecrets,
 } from "../public/js/session.js";
 
 const PLAN = "AbCdEfGhIjKlMnOpQrStUv";
@@ -68,4 +68,19 @@ test("a stored token is sent without the team secret; a facilitator secret rides
     { type: "hello", planId: PLAN, participantToken: "p".repeat(43), facilitatorSecret: F });
   assert.deepEqual(buildHello({ planId: PLAN, token: null, frag, name: "Ann" }),
     { type: "hello", planId: PLAN, name: "Ann", teamSecret: T, facilitatorSecret: F });
+});
+
+test("takeNewPlanSecrets returns the secrets once and removes them", () => {
+  const data = new Map([[`sprintplan:new:${PLAN}`, JSON.stringify({ facilitatorSecret: F, teamSecret: T })]]);
+  const store = { getItem: (k) => data.get(k) ?? null, setItem: (k, v) => data.set(k, v), removeItem: (k) => data.delete(k) };
+  assert.deepEqual(takeNewPlanSecrets(store, PLAN), { facilitatorSecret: F, teamSecret: T });
+  assert.equal(takeNewPlanSecrets(store, PLAN), null);
+});
+
+test("takeNewPlanSecrets rejects malformed secrets and still removes the key", () => {
+  const key = `sprintplan:new:${PLAN}`;
+  const data = new Map([[key, JSON.stringify({ facilitatorSecret: "short", teamSecret: T })]]);
+  const store = { getItem: (k) => data.get(k) ?? null, setItem: (k, v) => data.set(k, v), removeItem: (k) => data.delete(k) };
+  assert.equal(takeNewPlanSecrets(store, PLAN), null);
+  assert.equal(data.has(key), false);
 });

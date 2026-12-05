@@ -9,6 +9,7 @@ import { openModal, confirmModal } from "./modal.js";
 import { reportModel, toMarkdown } from "./report.js";
 import { toConfluenceHtml } from "./confluence.js";
 import { exportReport } from "./downloads.js";
+import { planIdFromPath, takeNewPlanSecrets } from "./session.js";
 
 const ROLE_LOST = "You're no longer a Facilitator on this plan.";
 const COPIED = "Copied. Paste it into a Confluence page.";
@@ -61,6 +62,40 @@ function linkDialog({ heading, note, link, flash }) {
   }, "btn btn-pri");
   const modal = openModal({ heading, content, footer: footerOf([done, copy]) });
   input.select();
+}
+
+/** One labelled, copyable link row. @param {string} label @param {string} link @param {(t: string) => void} flash */
+function linkRow(label, link, flash) {
+  const row = el("div", "link-row");
+  const input = /** @type {HTMLInputElement} */ (el("input", "input"));
+  input.readOnly = true;
+  input.value = link;
+  input.setAttribute("aria-label", label);
+  const copy = button("Copy", () => {
+    input.select();
+    navigator.clipboard?.writeText(link).then(() => flash(`${label} copied.`), () => flash("Select the link and copy it."));
+  });
+  row.append(el("p", "field-label", label), input, copy);
+  return row;
+}
+
+/**
+ * The one-time links panel after creating a plan. Shown only when the splash
+ * left both secrets; the stored copy is gone after this call.
+ * @param {Pick<Deps, "flash" | "origin">} deps
+ */
+export function showNewPlanLinks({ flash, origin }) {
+  const planId = planIdFromPath(location.pathname);
+  const secrets = planId && takeNewPlanSecrets(sessionStorage, planId);
+  if (!planId || !secrets) return;
+  const base = `${origin}/plan/${planId}`;
+  const content = el("div", "modal-body");
+  content.append(
+    linkRow("Team link", `${base}#t=${secrets.teamSecret}`, flash),
+    linkRow("Facilitator link", `${base}#f=${secrets.facilitatorSecret}`, flash),
+    el("p", "field-hint", "Keep the Facilitator link private: it lets you close the plan."),
+  );
+  const modal = openModal({ heading: "Your plan is ready", content, footer: footerOf([button("Done", () => modal.close(), "btn btn-pri")]) });
 }
 
 /** Select every node inside `node`. @param {HTMLElement} node */
@@ -163,6 +198,7 @@ export function wireFacilitator(deps) {
   let isFacilitator = false;
   let teamLink = "";
   const actions = menuActions(deps);
+  showNewPlanLinks(deps);
 
   document.getElementById("fac-share")?.addEventListener("click", () => {
     if (teamLink) linkDialog({ heading: "Share this plan", link: deps.origin + teamLink, flash: deps.flash });

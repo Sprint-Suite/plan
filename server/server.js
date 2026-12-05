@@ -37,13 +37,14 @@ function createApp(db, limits, now, { serveStatic, verifyTurnstile, turnstileSit
   return app;
 }
 
-/** The static app, with /plan/<id> serving the board page. @param {any} app */
+/** The static app, with /plan/<id> serving the board page and /privacy the privacy note. @param {any} app */
 function serveBoard(app) {
   const publicDir = pathJoin(__dirname, "..", "public");
   app.get("/plan/:id", (/** @type {any} */ req, /** @type {any} */ res, /** @type {any} */ next) => {
     if (!PLAN_ID.test(req.params.id)) return next();
     res.sendFile(pathJoin(publicDir, "board.html"));
   });
+  app.get("/privacy", (/** @type {any} */ _req, /** @type {any} */ res) => res.sendFile(pathJoin(publicDir, "privacy.html")));
   app.use(express.static(publicDir));
 }
 

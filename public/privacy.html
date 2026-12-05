@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en-GB">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Sprint Plan: privacy</title>
+    <link rel="stylesheet" href="/css/instrument-core.css" />
+    <link rel="stylesheet" href="/css/plan.css" />
+  </head>
+  <body class="ins plan-page" data-app="plan">
+    <header class="splash-header">
+      <a class="brand" href="/"><span>sprintplan</span></a>
+    </header>
+
+    <!-- The single copy of the privacy text. privacy-modal.js reads every h2, p and ul
+         in <main> (not the h1) into the pop-up, so keep the content to those elements. -->
+    <main class="privacy-page">
+      <h1>Privacy</h1>
+      <p>Sprint Plan keeps the plans you create on its server so your team can work on them
+        together. A plan is deleted when a Facilitator closes it, or after 30 days without
+        edits.</p>
+      <p class="legal-meta">Last updated 5 December 2026.</p>
+
+      <h2>Who runs Sprint Plan</h2>
+      <p>Sprint Plan is run by David Jackson, who is responsible for your data under UK data
+        protection law. For any privacy question or request, email
+        <a href="mailto:david@sprintsuite.uk">david@sprintsuite.uk</a>.</p>
+
+      <h2>What the server stores</h2>
+      <ul>
+        <li><strong>Plan contents.</strong> The plan name, epics, stories, sprints and
+          dependencies, so the board works. Deleted when the plan is closed or after 30 days
+          without edits.</li>
+        <li><strong>Names.</strong> The name each person joins with, shown to others in the
+          plan. Deleted with the plan.</li>
+        <li><strong>The team link secret.</strong> Kept so the team link can admit people.
+          Deleted with the plan.</li>
+        <li><strong>Facilitator and participant secrets.</strong> Stored only as one-way
+          hashes, so they cannot be read back. Deleted with the plan.</li>
+        <li><strong>Your IP address.</strong> Used in memory to limit how many plans one
+          address can create in an hour and how fast it can send changes, and passed to
+          Cloudflare Turnstile with the human check.</li>
+      </ul>
+      <!-- TODO(stage 5): backup retention -->
+      <p>Server backups may retain deleted plans for a limited period.</p>
+      <p>The legal basis for all of this is legitimate interests: running the service you
+        asked for and keeping it secure. There is no sign-up, no analytics, no advertising
+        and no tracking, and your data is never sold.</p>
+
+      <h2>What your browser keeps</h2>
+      <p>Sprint Plan sets no cookies of its own. For each plan you join, your browser keeps
+        a participant token and the name you used, in local storage, so you can return to the
+        plan. Just after you create a plan, the one-time links are held in session storage
+        until the page shows them, then removed. These are strictly necessary for the
+        service, so no consent is asked for.</p>
+      <p>The Create plan form uses Cloudflare Turnstile to check you're human. It may set its
+        own security cookies and read signals from your browser. Cloudflare decides how it
+        uses that data, as explained in the
+        <a href="https://www.cloudflare.com/turnstile-privacy-policy/">Turnstile privacy addendum</a>
+        and the <a href="https://www.cloudflare.com/privacypolicy/">Cloudflare privacy policy</a>.</p>
+
+      <h2>Who else handles it</h2>
+      <p>The site runs on a server rented from IONOS, which hosts it on our behalf.
+        Cloudflare runs the Turnstile check. Nobody else receives your data.</p>
+
+      <h2>Your rights</h2>
+      <p>You can ask to see, correct or delete data about you, or object to how it is used.
+        Email the address above. A Facilitator can also delete a whole plan at any time by
+        closing it. If you are unhappy with the answer, you can complain to the Information
+        Commissioner's Office at
+        <a href="https://ico.org.uk/make-a-complaint/">ico.org.uk</a>.</p>
+    </main>
+
+    <footer class="splash-footer">
+      <nav aria-label="Legal">
+        <a href="https://sprintsuite.uk/license" data-licence-modal>License Terms</a>
+      </nav>
+    </footer>
+
+    <script type="module" src="/js/licence-modal.js"></script>
+  </body>
+</html>

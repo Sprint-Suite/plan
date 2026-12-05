@@ -90,3 +90,24 @@ export const clearToken = (store, planId) => quietly(() => store.removeItem(TOKE
 export const loadName = (store) => read(store, NAME_KEY);
 /** @param {KeyStore} store @param {string} name */
 export const saveName = (store, name) => quietly(() => store.setItem(NAME_KEY, name));
+
+const NEW_PREFIX = "sprintplan:new:";
+
+/**
+ * The secrets the splash left for a just-created plan. Read once and removed
+ * at once; null unless both have the secret shape.
+ * @param {KeyStore} store @param {string} planId
+ * @returns {{ facilitatorSecret: string, teamSecret: string } | null}
+ */
+export function takeNewPlanSecrets(store, planId) {
+  const key = NEW_PREFIX + planId;
+  const raw = read(store, key);
+  quietly(() => store.removeItem(key));
+  if (raw === null) return null;
+  try {
+    const { facilitatorSecret, teamSecret } = JSON.parse(raw);
+    return SECRET.test(facilitatorSecret) && SECRET.test(teamSecret) ? { facilitatorSecret, teamSecret } : null;
+  } catch {
+    return null;
+  }
+}

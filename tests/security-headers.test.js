@@ -60,3 +60,9 @@ test("makeSecurityHeaders sets the suite-parity header set", () => {
   assert.equal(set["Permissions-Policy"], "geolocation=(), camera=(), microphone=(), payment=()");
   assert.ok(nexted, "calls next()");
 });
+
+test("CSP allows the Turnstile origin for script and frame", () => {
+  const origin = "https://challenges.cloudflare.com";
+  assert.match(DEFAULT_CSP, new RegExp(`script-src 'self' ${origin}`));
+  assert.match(DEFAULT_CSP, new RegExp(`frame-src ${origin}`));
+});
