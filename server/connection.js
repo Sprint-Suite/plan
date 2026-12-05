@@ -6,6 +6,7 @@
  */
 
 import { applyOp } from "./rooms.js";
+import { handleCommand } from "./commands.js";
 import { createTokenBucket } from "./limits.js";
 import { newId } from "../public/js/ids.js";
 import { PALETTE, paletteColour, pickColourIndex } from "../public/js/cursors.js";
@@ -76,11 +77,13 @@ function relayCursor(/** @type {any} */ hub, /** @type {any} */ ws, /** @type {a
 }
 
 /** Unknown types, including a repeated hello, are ignored. */
-function handleMessage(/** @type {any} */ { db, hub, limits, wallNow }, /** @type {any} */ ws, /** @type {any} */ room, /** @type {any} */ data) {
+function handleMessage(/** @type {any} */ ctx, /** @type {any} */ ws, /** @type {any} */ room, /** @type {any} */ data) {
   let msg;
   try { msg = JSON.parse(data.toString()); } catch { return; }
   if (msg === null || typeof msg !== "object" || Array.isArray(msg)) return;
+  const { db, hub, limits, wallNow } = ctx;
   if (msg.type === "cursor") return relayCursor(hub, ws, msg);
+  if (msg.type === "command") return handleCommand(ctx, ws, msg);
   // opId is echoed in the ack/nack, so bound it before anything commits.
   if (msg.type !== "op" || typeof msg.opId !== "string" || msg.opId.length > 64) return;
   const nack = (/** @type {string} */ reason) => hub.send(ws, { type: "nack", opId: msg.opId, reason });

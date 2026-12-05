@@ -120,6 +120,11 @@ export function admitHello(db, msg, { now, limits }) {
   }
 }
 
+/** The shareable path for a plan: kind "t" is the team link, "f" the Facilitator link. @param {string} planId @param {"t" | "f"} kind @param {string} secret */
+export function planLink(planId, kind, secret) {
+  return `/plan/${planId}#${kind}=${secret}`;
+}
+
 /**
  * The welcome frame. The team link goes only to a Facilitator, read fresh so a
  * rotated team secret reaches them on their next join.
@@ -129,6 +134,6 @@ export function welcomeFrame(db, planId, admitted) {
   const frame = /** @type {any} */ ({ type: "welcome", participantId: admitted.participantId, isFacilitator: admitted.isFacilitator });
   if (admitted.participantToken) frame.participantToken = admitted.participantToken;
   const meta = admitted.isFacilitator ? loadPlanMeta(db, planId) : null;
-  if (meta) frame.teamLink = `/plan/${planId}#t=${meta.teamSecret}`;
+  if (meta) frame.teamLink = planLink(planId, "t", meta.teamSecret);
   return frame;
 }
