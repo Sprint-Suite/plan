@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Sprint Plan</title>
+    <link rel="stylesheet" href="/css/instrument-core.css" />
+    <link rel="stylesheet" href="/vendor/dragula/dragula.min.css" />
+    <link rel="stylesheet" href="/css/plan.css" />
+  </head>
+  <body class="ins plan-page" data-app="plan">
+    <header class="topbar">
+      <span class="topbar-lead">
+        <p class="brand">
+          <svg class="mk" width="22" height="22" aria-hidden="true">
+            <use href="/illos/glyphs.svg#glyph-plan" />
+          </svg>
+          <span>sprintplan</span>
+        </p>
+      </span>
+      <div class="tbacts">
+        <details class="export-menu" id="tb-report">
+          <summary class="btn btn-ghost btn-sm">Export summary ▾</summary>
+          <div class="export-menu-list" role="menu">
+            <button type="button" class="btn btn-ghost btn-sm" data-export="md" role="menuitem">Markdown (.md)</button>
+            <button type="button" class="btn btn-ghost btn-sm" data-export="html" role="menuitem">Printable HTML (.html)</button>
+            <button type="button" class="btn btn-ghost btn-sm" data-export="csv" role="menuitem">Spreadsheet (.csv)</button>
+            <button type="button" class="btn btn-ghost btn-sm" id="export-confluence" role="menuitem">Copy for Confluence</button>
+          </div>
+        </details>
+        <span class="tbacts-sep" aria-hidden="true"></span>
+        <span class="fac-controls" id="fac-controls" hidden>
+          <button type="button" class="btn btn-ghost btn-sm" id="fac-share">Share</button>
+          <details class="export-menu" id="fac-menu">
+            <summary class="btn btn-ghost btn-sm">Facilitator ▾</summary>
+            <div class="export-menu-list" role="menu">
+              <button type="button" class="btn btn-ghost btn-sm" data-fac="newTeamLink" role="menuitem">New share link</button>
+              <button type="button" class="btn btn-ghost btn-sm" data-fac="newFacilitatorLink" role="menuitem">New Facilitator link</button>
+              <button type="button" class="btn btn-ghost btn-sm" data-fac="close" role="menuitem">Close plan</button>
+            </div>
+          </details>
+          <span class="tbacts-sep" aria-hidden="true"></span>
+        </span>
+        <button type="button" class="btn btn-ghost btn-sm" id="tb-export">Download board</button>
+      </div>
+    </header>
+
+    <div class="band">
+      <div class="waves"></div>
+      <div class="band-in">
+        <div class="eyebrow">Delivery plan</div>
+        <h1 id="plan-title" contenteditable="true" spellcheck="false"
+            role="textbox" aria-label="Plan name" aria-multiline="false"
+            enterkeyhint="done" data-placeholder="Untitled plan"></h1>
+        <div id="room-live" class="room-live">
+          <span class="room-live-dot" aria-hidden="true"></span>
+          <span class="room-live-label">LIVE</span>
+          <span class="room-live-sep" aria-hidden="true">·</span>
+          <span id="room-live-count">0</span>&nbsp;here
+        </div>
+        <p class="sub">What can the team realistically deliver, sprint by sprint?</p>
+      </div>
+    </div>
+
+    <!-- Every settings value drives sprint generation; capacity is derived. -->
+    <section class="settings-strip" id="settings-strip" aria-label="Plan settings">
+      <span class="ss-seg">
+        <span class="ss-key micro">starts</span>
+        <input type="date" id="ss-start" class="ss-control ss-date mono" />
+      </span>
+      <span class="ss-dot" aria-hidden="true">·</span>
+      <span class="ss-seg">
+        <select id="ss-duration" class="ss-control mono" aria-label="Plan duration">
+          <option value="1">1 month</option>
+          <option value="2">2 months</option>
+          <option value="3">3 months</option>
+        </select>
+      </span>
+      <span class="ss-dot" aria-hidden="true">·</span>
+      <span class="ss-seg">
+        <select id="ss-sprint-weeks" class="ss-control mono" aria-label="Sprint length">
+          <option value="1">1-week</option>
+          <option value="2">2-week</option>
+          <option value="3">3-week</option>
+          <option value="4">4-week</option>
+        </select>
+        <span class="ss-key micro">sprints</span>
+      </span>
+      <span class="ss-dot" aria-hidden="true">·</span>
+      <span class="ss-seg">
+        <span class="ss-key micro">velocity</span>
+        <input type="number" id="ss-velocity" class="ss-control ss-num mono" min="1" step="1" />
+      </span>
+      <span class="ss-dot" aria-hidden="true">·</span>
+      <span class="ss-seg">
+        <span class="ss-key micro">buffer</span>
+        <input type="number" id="ss-buffer" class="ss-control ss-num mono" min="0" max="99" step="1" />
+        <span class="ss-key micro">%</span>
+      </span>
+      <span class="ss-arrow" aria-hidden="true">&rarr;</span>
+      <span class="ss-seg ss-derived">
+        <span class="ss-key micro">capacity</span>
+        <span id="ss-capacity" class="mono">&mdash;</span>
+        <span class="ss-key micro">pts</span>
+      </span>
+    </section>
+
+    <!-- Whole-plan capacity bar: placed points against plan capacity. -->
+    <div class="plan-bar" id="plan-bar" aria-live="polite"></div>
+
+    <div class="workspace">
+      <!-- Presence rail; renderPresence hides it while empty. -->
+      <div id="presence" class="presence" hidden></div>
+      <main class="board" id="board"></main>
+      <aside class="backlog" id="backlog" aria-label="Backlog"></aside>
+    </div>
+
+    <div class="toast" id="toast" role="status" hidden></div>
+
+    <!-- Live cursors: a fixed, pointer-events:none layer outside #board, so a
+         repaint never wipes it and it never intercepts a click or a drop. -->
+    <div class="cursor-layer" id="cursor-layer" aria-hidden="true"></div>
+
+    <div id="not-found" class="not-found" hidden>
+      <p id="not-found-text">This plan doesn't exist or has been closed.</p>
+      <a class="btn btn-pri" href="/">Start a new plan</a>
+    </div>
+
+    <div id="closed-overlay" class="closed-overlay" role="alertdialog" aria-modal="true" aria-labelledby="closed-text" hidden>
+      <p id="closed-text">This plan has been closed.</p>
+      <a class="btn btn-pri" href="/">Start a new plan</a>
+    </div>
+
+    <!-- dragula is a vendored global; load it before the modules so window.dragula
+         exists when main.js wires the board. -->
+    <script src="/vendor/dragula/dragula.min.js"></script>
+    <script type="module" src="/js/oscilloscope.js"></script>
+    <script type="module" src="/js/main.js"></script>
+  </body>
+</html>

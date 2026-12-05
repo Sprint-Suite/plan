@@ -1,10 +1,10 @@
 #!/usr/bin/env node
 // @ts-check
-// Read-only pre-deploy audit: checks every stored room against the current
-// document contract. Prints one line per room (id + verdict, never content).
-// Exit 0 when every room is valid or migrates cleanly; 1 otherwise.
+// Read-only pre-deploy audit: checks every stored plan against the current
+// document contract. Prints one line per plan (id + verdict, never content).
+// Exit 0 when every plan is valid or migrates cleanly; 1 otherwise.
 //
-// Usage: node bin/audit-rooms.mjs [/var/www/plan/data/rooms.db]
+// Usage: node bin/audit-plans.mjs [/var/www/plan/data/plans.db]
 import Database from "better-sqlite3";
 import { migratePlan, validatePlan } from "../public/js/plan-io.js";
 
@@ -19,7 +19,7 @@ function verdict(json) {
   return m.plan === doc ? "valid" : "migrates";
 }
 
-const path = process.argv[2] ?? "/var/www/plan/data/rooms.db";
+const path = process.argv[2] ?? "/var/www/plan/data/plans.db";
 let db;
 try {
   db = new Database(path, { readonly: true, fileMustExist: true });
@@ -28,7 +28,7 @@ try {
   process.exit(1);
 }
 
-const rows = /** @type {{ id: string, plan_json: string }[]} */ (db.prepare("SELECT id, plan_json FROM rooms ORDER BY id").all());
+const rows = /** @type {{ id: string, plan_json: string }[]} */ (db.prepare("SELECT id, plan_json FROM plans ORDER BY id").all());
 let invalid = 0;
 for (const { id, plan_json } of rows) {
   const v = verdict(plan_json);
@@ -36,5 +36,5 @@ for (const { id, plan_json } of rows) {
   console.log(`${id}  ${v}`);
 }
 db.close();
-console.log(`${rows.length} rooms, ${invalid} invalid`);
+console.log(`${rows.length} plans, ${invalid} invalid`);
 process.exit(invalid ? 1 : 0);

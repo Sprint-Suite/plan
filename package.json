@@ -3,12 +3,11 @@
   "version": "0.1.0",
   "description": "sprintplan.uk - a lightweight delivery-planning whiteboard",
   "type": "module",
-  "main": "server.js",
+  "main": "server/start.js",
   "scripts": {
-    "start": "node server.js",
+    "start": "node server/start.js",
     "rooms": "node server/start.js",
-    "drift": "node /var/www/suite/shared/theme/check-theme-drift.mjs /var/www/plan",
-    "test": "npm run drift && node --test tests/*.test.js",
+    "test": "node --test tests/*.test.js",
     "typecheck": "tsc --noEmit"
   },
   "license": "AGPL-3.0",

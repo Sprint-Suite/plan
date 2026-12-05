@@ -5,51 +5,30 @@
  * (R1): a cursor frame never touches room.doc/room.version, never persists, and is
  * fanned out to the OTHER sockets only (never echoed to the sender).
  *
- * Driven with real clients over a socket against an open-link room, the same way
+ * Driven with real clients over a socket against a seeded plan, the same way
  * mp5-presence drives presence.
  */
 
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
-import { WebSocket } from "ws";
 
-import { openDb, loadRoom } from "../server/db.js";
-import { startSpikeServer } from "../server/server.js";
+import { loadPlan } from "../server/db.js";
+import { startTestServer, seedPlan, helloTransport, join, teamHello, until, wait } from "./helpers/plan-harness.js";
 import { createRoomStore } from "../public/js/sync-client.js";
 import { PALETTE } from "../public/js/cursors.js";
 
-let db, server;
+let db, server, wsUrl, plan;
 
 before(async () => {
-  db = openDb(":memory:");
-  server = await startSpikeServer({
-    db, port: 0,
-    seedRoom: { id: "demo", companyId: "acme", shareToken: "demo", mode: "open-link" },
-  });
+  ({ db, server, wsUrl } = await startTestServer());
+  plan = seedPlan(db);
 });
 after(() => { server.close(); db.close(); });
-
-const wait = (ms) => new Promise((r) => setTimeout(r, ms));
-async function until(pred, ms = 2000) {
-  const t0 = Date.now();
-  while (!pred()) { if (Date.now() - t0 > ms) throw new Error("timeout"); await wait(10); }
-}
-
-function nodeWsTransport(url) {
-  const ws = new WebSocket(url);
-  return {
-    send: (m) => ws.send(JSON.stringify(m)),
-    onMessage: (cb) => ws.on("message", (d) => cb(JSON.parse(d.toString()))),
-    onOpen: (cb) => ws.on("open", cb),
-    onClose: (cb) => ws.on("close", cb),
-    close: () => ws.close(),
-  };
-}
 
 async function connectStore(label) {
   const ref = { presence: [], cursors: [] };
   ref.store = createRoomStore({
-    transport: nodeWsTransport(`${server.url}/?room=demo&token=demo&name=${label}`),
+    transport: helloTransport(wsUrl, teamHello(plan, label)),
     name: label,
     onPresence: (p) => { ref.presence = p; },
     onCursor: (c) => { ref.cursors.push(c); },
@@ -93,7 +72,7 @@ test("a cursor frame leaves room.version and room.doc untouched and writes nothi
   const B = await connectStore("Bob");
   await until(() => A.presence.length === 2 && B.presence.length === 2);
 
-  const before = loadRoom(db, "demo");
+  const before = loadPlan(db, plan.planId);
   const versionBefore = before.version;
   const docBefore = JSON.stringify(before.doc);
 
@@ -101,7 +80,7 @@ test("a cursor frame leaves room.version and room.doc untouched and writes nothi
   A.store.sendCursor(0.25, 0.5);
   await until(() => B.cursors.some((c) => c.x === 0.25 && c.y === 0.5));
 
-  const persisted = loadRoom(db, "demo");
+  const persisted = loadPlan(db, plan.planId);
   assert.equal(persisted.version, versionBefore, "room.version unchanged by a cursor frame");
   assert.equal(JSON.stringify(persisted.doc), docBefore, "room.doc byte-identical after a cursor frame");
 
@@ -143,8 +122,7 @@ test("a malformed cursor frame (non-numeric coords) is dropped, not relayed", as
 
   // A raw socket lets us push a junk frame the typed sendCursor would never emit,
   // without a test-only backdoor on the store.
-  const raw = new WebSocket(`${server.url}/?room=demo&token=demo&name=Mallory`);
-  await new Promise((r) => raw.on("open", r));
+  const { ws: raw } = await join(wsUrl, teamHello(plan, "Mallory"));
   await until(() => B.presence.length === 2);
 
   B.cursors = [];

@@ -1,16 +1,15 @@
 // @ts-check
 /**
- * Productionise slice 1 — the room store (client sync layer).
+ * The room store: the client side of a plan's websocket.
  *
- * createRoomStore returns the SAME { getState, dispatch, subscribe } shape as
- * createStore, so every view module reuses it unchanged (R2). The model is
- * server-authoritative and PESSIMISTIC (R1): a local dispatch SENDS an op and
- * waits; the store mutates only when the server broadcasts the applied op back.
- * That removes optimistic-apply-then-rollback entirely — there is no client-side
- * divergence to reconcile.
+ * createRoomStore returns the same { getState, dispatch, subscribe } shape as
+ * createStore, so every view module works with it unchanged. The model is
+ * server-authoritative and pessimistic: a dispatch sends an op and waits; the
+ * store changes only when the server broadcasts the applied op back.
  *
- * The transport is injected so the sync logic is unit-testable without a socket;
- * wsTransport wraps the browser WebSocket for the real app.
+ * The socket opens with a hello; nothing else is sent until the server's
+ * welcome. After a refusal, a `closed` frame or a dropped connection the store
+ * is inert and sends nothing more.
  *
  * @typedef {{
  *   send: (msg: any) => void,
@@ -19,104 +18,143 @@
  *   onClose: (cb: () => void) => void,
  *   close: () => void,
  * }} Transport
+ *
+ * @typedef {{ ok: boolean, link?: string, reason?: string }} CommandResult
+ *
+ * @typedef {{
+ *   onWelcome: (msg: { participantId: string, isFacilitator: boolean, participantToken?: string, teamLink?: string }) => void,
+ *   onRefused: (reason: string) => void,
+ *   onClosed: () => void,
+ *   onRole: (isFacilitator: boolean) => void,
+ *   onTeamLink: (link: string) => void,
+ *   onCommandResult: (msg: any) => void,
+ *   onNack: (reason: string) => void,
+ *   onPresence: (participants: any[]) => void,
+ *   onCursor: (msg: { id: string, x?: number, y?: number, gone?: boolean }) => void,
+ *   onDisconnect: () => void,
+ * }} Callbacks
  */
 
 import { reduce, createInitialState } from "./store.js";
 import { newId } from "./ids.js";
 
+const noop = () => {};
+const FAILED = Object.freeze({ ok: false, reason: "failed" });
+const STORY_FIELDS = ["title", "summary", "points", "epicId"];
+
+/** @param {Partial<Callbacks>} given @returns {Callbacks} */
+function withDefaults(given) {
+  /** @type {any} */
+  const cb = {};
+  for (const k of ["onWelcome", "onRefused", "onClosed", "onRole", "onTeamLink", "onCommandResult", "onNack", "onPresence", "onCursor", "onDisconnect"]) {
+    cb[k] = /** @type {any} */ (given)[k] ?? noop;
+  }
+  return cb;
+}
+
 /**
- * After the connection drops the store is inert: nothing more is sent, and
- * onDisconnect fires once so the view can block the now-stale board.
- * @param {{ transport: Transport, name?: string, onNack?: (reason: string) => void, onPresence?: (participants: any[]) => void, onCursor?: (msg: { id: string, x?: number, y?: number, gone?: boolean }) => void, onDisconnect?: () => void }} opts
- * @returns {{ getState: () => any, dispatch: (action: { type: string, payload?: any }) => void, sendCursor: (x: number, y: number) => void, clearCursor: () => void, subscribe: (fn: (s: any) => void) => () => void, close: () => void }}
+ * EDIT_STORY goes as a field delta (only the fields that differ from this
+ * client's view), so concurrent edits to different fields merge server-side.
+ * @param {any} state @param {{ type: string, payload?: any }} action
  */
-export function createRoomStore({ transport, name = "guest", onNack = () => {}, onPresence = () => {}, onCursor = () => {}, onDisconnect = () => {} }) {
-  let closed = false;
-  const send = (/** @type {any} */ msg) => { if (!closed) transport.send(msg); };
-  transport.onClose(() => {
-    if (closed) return;
-    closed = true;
-    onDisconnect();
-  });
-  // Placeholder until the server's authoritative 'state' frame arrives.
-  let state = createInitialState("2026-01-01");
-  let version = 0;
-  /** @type {Set<(s: any) => void>} */
-  const subscribers = new Set();
-  const notify = () => { for (const fn of subscribers) fn(state); };
+function opPayload(state, action) {
+  const cur = action.type === "EDIT_STORY" ? state.stories?.[action.payload?.id] : null;
+  if (!cur) return action.payload;
+  const p = action.payload;
+  const delta = /** @type {any} */ ({ id: p.id });
+  for (const f of STORY_FIELDS) if (p[f] !== cur[f]) delta[f] = p[f];
+  return delta;
+}
 
-  transport.onMessage((msg) => {
-    if (msg.type === "state") {
-      state = msg.doc;
-      version = msg.version;
-      notify();
-    } else if (msg.type === "op") {
-      // Authoritative: apply exactly what the server confirmed, in its order.
-      state = reduce(state, msg.op);
-      version = msg.version;
-      notify();
-    } else if (msg.type === "nack") {
-      onNack(msg.reason);
-    } else if (msg.type === "presence") {
-      // Side-channel: presence never touches plan state/version (MP5 R2).
-      onPresence(msg.participants);
-    } else if (msg.type === "cursor") {
-      // Ephemeral side-channel (phase2-build5, R1): a remote pointer position or
-      // its removal. NEVER reduces, NEVER touches state/version — straight to the
-      // view's cursor handler. The server has already excluded our own cursor.
-      onCursor(msg);
-    }
-  });
+/** Settle every outstanding command as failed. @param {Map<string, (r: CommandResult) => void>} pending */
+function failPending(pending) {
+  for (const resolve of pending.values()) resolve(FAILED);
+  pending.clear();
+}
 
+/**
+ * The inbound frame handlers. `s` is the store's mutable session.
+ * @param {any} s @param {Callbacks} cb
+ * @returns {Record<string, (msg: any) => void>}
+ */
+function messageHandlers(s, cb) {
+  const end = () => { s.live = false; s.ended = true; failPending(s.pending); };
   return {
-    getState: () => state,
-    dispatch(action) {
-      // EDIT_STORY is sent as a field-DELTA (MP3): only the fields that differ
-      // from this client's current view of the story, so concurrent edits to
-      // different fields merge server-side instead of clobbering. Every other
-      // action is sent whole.
-      let payload = action.payload;
-      const cur = action.type === "EDIT_STORY" ? state.stories?.[payload?.id] : null;
-      if (cur) {
-        const c = /** @type {any} */ (cur);
-        const p = /** @type {any} */ (payload);
-        const delta = /** @type {any} */ ({ id: p.id });
-        for (const f of ["title", "summary", "points", "epicId"]) {
-          if (p[f] !== c[f]) delta[f] = p[f];
-        }
-        payload = delta;
-      }
-      // Pessimistic: emit the op, do NOT reduce locally (R1).
-      send({ type: "op", opId: newId("op"), op: { type: action.type, payload }, baseVersion: version });
+    welcome: (msg) => { s.live = !s.ended; cb.onWelcome(msg); },
+    refused: (msg) => { end(); cb.onRefused(msg.reason); },
+    closed: () => { end(); s.closed = true; cb.onClosed(); },
+    state: (msg) => { s.state = msg.doc; s.version = msg.version; s.notify(); },
+    op: (msg) => { s.state = reduce(s.state, msg.op); s.version = msg.version; s.notify(); },
+    nack: (msg) => cb.onNack(msg.reason),
+    presence: (msg) => cb.onPresence(msg.participants),
+    cursor: (msg) => cb.onCursor(msg),
+    role: (msg) => {
+      cb.onRole(msg.isFacilitator === true);
+      if (msg.isFacilitator === true && typeof msg.teamLink === "string") cb.onTeamLink(msg.teamLink);
     },
-    /**
-     * Send THIS client's pointer position as normalised board fractions (phase2-
-     * build5). Pure ephemeral side-channel, parallel to dispatch: it goes over the
-     * transport and NEVER through the op loop — the server relays it without
-     * touching room state. Fire-and-forget.
-     * @param {number} x @param {number} y
-     */
-    sendCursor(x, y) {
-      send({ type: "cursor", x, y });
-    },
-    /** Tell the room this client's cursor has left the board (phase2-build5). */
-    clearCursor() {
-      send({ type: "cursor", gone: true });
-    },
-    subscribe(fn) {
-      subscribers.add(fn);
-      return () => subscribers.delete(fn);
-    },
-    /** Tear down the connection (navigation / leaving a room). */
-    close() {
-      transport.close();
+    teamLink: (msg) => cb.onTeamLink(msg.link),
+    commandResult: (msg) => {
+      const { type: _t, reqId, ...result } = msg;
+      s.pending.get(reqId)?.(result);
+      s.pending.delete(reqId);
+      cb.onCommandResult(msg);
     },
   };
 }
 
+/** @param {any} s @param {Callbacks} cb */
+function onTransportClose(s, cb) {
+  const wasEnded = s.ended;
+  s.live = false;
+  s.ended = true;
+  failPending(s.pending);
+  if (!wasEnded) cb.onDisconnect();
+}
+
 /**
- * Browser WebSocket transport. Browser-only glue (verified in the real app, not
- * the unit net). Frames are JSON {type, ...}.
+ * @param {{ transport: Transport, hello: object } & Partial<Callbacks>} opts
+ */
+export function createRoomStore({ transport, hello, ...callbacks }) {
+  const cb = withDefaults(callbacks);
+  // Placeholder until the server's authoritative 'state' frame arrives.
+  const s = { state: createInitialState("2026-01-01"), version: 0, live: false, ended: false, closed: false,
+    /** @type {Map<string, (r: CommandResult) => void>} */ pending: new Map(),
+    /** @type {Set<(state: any) => void>} */ subscribers: new Set(), notify: noop };
+  s.notify = () => { for (const fn of s.subscribers) fn(s.state); };
+  const handlers = messageHandlers(s, cb);
+  transport.onOpen(() => transport.send(hello));
+  transport.onClose(() => onTransportClose(s, cb));
+  transport.onMessage((msg) => { if (msg && Object.hasOwn(handlers, msg.type)) handlers[msg.type](msg); });
+  const send = (/** @type {any} */ msg) => { if (s.live) transport.send(msg); };
+  return {
+    getState: () => s.state,
+    /** Pessimistic: emit the op and wait for the broadcast. @param {{ type: string, payload?: any }} action */
+    dispatch: (action) => send({ type: "op", opId: newId("op"), op: { type: action.type, payload: opPayload(s.state, action) }, baseVersion: s.version }),
+    /** A pointer position in board fractions; relayed, never part of the plan. @param {number} x @param {number} y */
+    sendCursor: (x, y) => send({ type: "cursor", x, y }),
+    clearCursor: () => send({ type: "cursor", gone: true }),
+    /** @param {(state: any) => void} fn */
+    subscribe: (fn) => { s.subscribers.add(fn); return () => s.subscribers.delete(fn); },
+    isClosed: () => s.closed,
+    /** A Facilitator command, settled by its matching commandResult. @param {string} name @returns {Promise<CommandResult>} */
+    command: (name) => sendCommand(s, send, name),
+    close: () => transport.close(),
+  };
+}
+
+/** @param {any} s @param {(msg: any) => void} send @param {string} name @returns {Promise<CommandResult>} */
+function sendCommand(s, send, name) {
+  if (!s.live) return Promise.resolve(FAILED);
+  const reqId = newId("req");
+  return new Promise((resolve) => {
+    s.pending.set(reqId, resolve);
+    send({ type: "command", reqId, name });
+  });
+}
+
+/**
+ * Browser WebSocket transport; frames are JSON text. A frame that does not
+ * parse is dropped.
  * @param {string} url
  * @returns {Transport}
  */
@@ -124,7 +162,11 @@ export function wsTransport(url) {
   const ws = new WebSocket(url);
   return {
     send: (msg) => ws.send(JSON.stringify(msg)),
-    onMessage: (cb) => ws.addEventListener("message", (e) => cb(JSON.parse(/** @type {MessageEvent} */ (e).data))),
+    onMessage: (cb) => ws.addEventListener("message", (e) => {
+      let msg;
+      try { msg = JSON.parse(/** @type {MessageEvent} */ (e).data); } catch { return; }
+      cb(msg);
+    }),
     onOpen: (cb) => ws.addEventListener("open", cb),
     onClose: (cb) => ws.addEventListener("close", cb),
     close: () => ws.close(),

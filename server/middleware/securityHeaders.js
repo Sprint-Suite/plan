@@ -8,9 +8,12 @@
 // is a WebSocket origin. The static front door (DocumentRoot public/) gets the
 // same headers at the Apache layer — see deploy/sprintplan.uk.conf.
 
+const TURNSTILE_ORIGIN = "https://challenges.cloudflare.com";
+
 export const DEFAULT_CSP = [
   "default-src 'self'",
-  "script-src 'self'",
+  `script-src 'self' ${TURNSTILE_ORIGIN}`,
+  `frame-src ${TURNSTILE_ORIGIN}`,
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data:",
   "connect-src 'self' wss: ws:",

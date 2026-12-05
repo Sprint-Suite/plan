@@ -52,3 +52,19 @@ test("window limiter drops idle keys once their window has passed", () => {
   limiter.allow("active");
   assert.equal(limiter.size(), 1);
 });
+
+test("a window reservation counts until settled; commit records once, release gives it back", () => {
+  const limiter = createWindowLimiter({ max: 2, windowMs: 1000, now: () => 0 });
+  const a = limiter.reserve("u1");
+  const b = limiter.reserve("u1");
+  assert.ok(a && b);
+  assert.equal(limiter.reserve("u1"), null, "pending reservations fill the window");
+  a.release();
+  a.commit();
+  assert.equal(limiter.check("u1"), true, "a released slot is free again; a later commit is ignored");
+  b.commit();
+  b.commit();
+  b.release();
+  assert.equal(limiter.reserve("u1") !== null, true);
+  assert.equal(limiter.reserve("u1"), null, "one committed event plus one held slot is the cap");
+});

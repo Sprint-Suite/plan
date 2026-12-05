@@ -1,152 +1,57 @@
 <!doctype html>
-<html lang="en">
+<html lang="en-GB">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>sprintplan</title>
+    <title>Sprint Plan: plan a quarter of sprints together</title>
+    <meta name="description" content="Lay out epics and stories across sprints with your team on one shared board. No sign-up: create a plan and share the link." />
     <link rel="stylesheet" href="/css/instrument-core.css" />
-    <link rel="stylesheet" href="/vendor/dragula/dragula.min.css" />
     <link rel="stylesheet" href="/css/plan.css" />
   </head>
   <body class="ins plan-page" data-app="plan">
-    <!-- Phase 3 boot overlay: covers the page until the entry gate decides, so
-         the board never flashes before a redirect. Removed by main.js when we
-         stay; left in place (and navigated past) on a redirect. -->
-    <div id="boot-overlay" style="position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;background:#0b0f14;color:#cfd8e3;font:500 15px system-ui,-apple-system,sans-serif">
-      Checking your session…
-    </div>
-    <header class="topbar">
-      <span class="topbar-lead">
-        <p class="brand">
-          <svg class="mk" width="22" height="22" aria-hidden="true">
-            <use href="/illos/glyphs.svg#glyph-plan" />
-          </svg>
-          <span>sprintplan</span>
-        </p>
-      </span>
-      <div class="tbacts">
-        <details class="export-menu" id="tb-report">
-          <summary class="btn btn-ghost btn-sm">Export summary ▾</summary>
-          <div class="export-menu-list" role="menu">
-            <button type="button" class="btn btn-ghost btn-sm" data-export="md" role="menuitem">Markdown (.md)</button>
-            <button type="button" class="btn btn-ghost btn-sm" data-export="html" role="menuitem">Printable HTML (.html)</button>
-            <button type="button" class="btn btn-ghost btn-sm" data-export="csv" role="menuitem">Spreadsheet (.csv)</button>
-          </div>
-        </details>
-        <span class="tbacts-sep" aria-hidden="true"></span>
-        <button type="button" class="btn btn-ghost btn-sm" id="tb-export">Download board</button>
-        <button type="button" class="btn btn-ghost btn-sm" id="tb-import">Import board</button>
-        <input type="file" id="board-file" accept="application/json,.json" hidden />
-        <!-- phase2-build3 #7: one-click demo/clear. Local-mode only — NEW_PLAN /
-             LOAD_PLAN are not room ops, so both hide in a room (wired in main.js). -->
-        <button type="button" class="btn btn-ghost btn-sm" id="tb-demo">Load demo</button>
-        <button type="button" class="btn btn-ghost btn-sm" id="tb-clear">Clear plan</button>
-        <span class="tbacts-sep" aria-hidden="true"></span>
-        <!-- MP4: create a live shared room from this plan (requires an account;
-             an unauthed create surfaces a sign-in toast). Hidden inside a room. -->
-        <button type="button" class="btn btn-pri btn-sm" id="tb-collaborate">Collaborate live</button>
-        <span class="tbacts-sep" aria-hidden="true"></span>
-        <!-- Static, account-free return to the suite hub (Brief 10 R4): sprintplan
-             ships no auth-client, so this link is always visible, never gated. -->
-        <a class="btn btn-ghost btn-sm suite-return" href="https://sprintsuite.uk">
-          <svg class="mk" width="16" height="16" aria-hidden="true">
-            <use href="/illos/glyphs.svg#glyph-suite" />
-          </svg>
-          <span>Sprint Suite</span>
-        </a>
-        <!-- Phase 3: log out. Suite users → hub dashboard (cookie cleared);
-             guests → "logged out" modal → suite landing. Wired in main.js. -->
-        <button type="button" class="btn btn-ghost btn-sm" id="tb-logout">Log out</button>
-      </div>
+    <header class="splash-header">
+      <p class="brand">
+        <svg class="mk" width="22" height="22" aria-hidden="true"><use href="/illos/glyphs.svg#glyph-plan" /></svg>
+        <span>sprintplan</span>
+      </p>
     </header>
 
-    <div class="band">
-      <div class="waves"></div>
-      <div class="band-in">
-        <div class="eyebrow">Delivery plan</div>
-        <h1 id="plan-title" contenteditable="true" spellcheck="false"
-            role="textbox" aria-label="Plan name" aria-multiline="false"
-            enterkeyhint="done" data-placeholder="Untitled plan"></h1>
-        <!-- #10: live-room indicator + participant count, revealed in room mode (main.js). -->
-        <div id="room-live" class="room-live" hidden>
-          <span class="room-live-dot" aria-hidden="true"></span>
-          <span class="room-live-label">LIVE</span>
-          <span class="room-live-sep" aria-hidden="true">·</span>
-          <span id="room-live-count">0</span>&nbsp;here
-        </div>
-        <p class="sub">What can the team realistically deliver, sprint by sprint?</p>
-      </div>
-    </div>
+    <main class="splash-main">
+      <section class="splash-intro">
+        <h1>Plan the quarter together</h1>
+        <p>Lay out epics and stories across sprints on one shared board. Everyone with the link edits it live. No sign-up, no install.</p>
+      </section>
 
-    <!-- Screen 4: inline settings strip. Every value drives sprint generation;
-         derived capacity is read-only. -->
-    <section class="settings-strip" id="settings-strip" aria-label="Plan settings">
-      <span class="ss-seg">
-        <span class="ss-key micro">starts</span>
-        <input type="date" id="ss-start" class="ss-control ss-date mono" />
-      </span>
-      <span class="ss-dot" aria-hidden="true">·</span>
-      <span class="ss-seg">
-        <select id="ss-duration" class="ss-control mono" aria-label="Plan duration">
-          <option value="1">1 month</option>
-          <option value="2">2 months</option>
-          <option value="3">3 months</option>
-        </select>
-      </span>
-      <span class="ss-dot" aria-hidden="true">·</span>
-      <span class="ss-seg">
-        <select id="ss-sprint-weeks" class="ss-control mono" aria-label="Sprint length">
-          <option value="1">1-week</option>
-          <option value="2">2-week</option>
-          <option value="3">3-week</option>
-          <option value="4">4-week</option>
-        </select>
-        <span class="ss-key micro">sprints</span>
-      </span>
-      <span class="ss-dot" aria-hidden="true">·</span>
-      <span class="ss-seg">
-        <span class="ss-key micro">velocity</span>
-        <input type="number" id="ss-velocity" class="ss-control ss-num mono" min="1" step="1" />
-      </span>
-      <span class="ss-dot" aria-hidden="true">·</span>
-      <span class="ss-seg">
-        <span class="ss-key micro">buffer</span>
-        <input type="number" id="ss-buffer" class="ss-control ss-num mono" min="0" max="99" step="1" />
-        <span class="ss-key micro">%</span>
-      </span>
-      <span class="ss-arrow" aria-hidden="true">&rarr;</span>
-      <span class="ss-seg ss-derived">
-        <span class="ss-key micro">capacity</span>
-        <span id="ss-capacity" class="mono">&mdash;</span>
-        <span class="ss-key micro">pts</span>
-      </span>
-    </section>
+      <section class="splash-panel" aria-labelledby="create-title">
+        <h2 id="create-title">Start a plan</h2>
+        <form id="create-plan-form" class="splash-form" novalidate>
+          <label class="field-label" for="plan-name-input">Plan name</label>
+          <input class="input" type="text" id="plan-name-input" placeholder="Q1 delivery plan" autocomplete="off" maxlength="80" required />
+          <label class="field-label" for="your-name-input">Your name</label>
+          <input class="input" type="text" id="your-name-input" placeholder="Your name" autocomplete="name" maxlength="40" required />
+          <label class="field-label" for="board-file-input">Start from a saved board file (optional)</label>
+          <input class="input" type="file" id="board-file-input" accept=".json,application/json" />
+          <label class="check" id="use-saved-row" hidden>
+            <input type="checkbox" id="use-saved-input" />
+            <span>Start from the plan saved in this browser</span>
+          </label>
+          <div id="turnstile-widget" class="splash-turnstile"></div>
+          <button id="create-plan-button" class="btn btn-pri" type="submit" disabled>Create plan</button>
+          <p id="create-error" class="splash-error" role="alert" hidden></p>
+        </form>
+      </section>
+    </main>
 
-    <!-- phase2-build3 #8: whole-plan capacity bar (placed pts vs plan capacity).
-         Pure derived view, rendered by renderPlanBar from planBarData. -->
-    <div class="plan-bar" id="plan-bar" aria-live="polite"></div>
+    <footer class="splash-footer">
+      <p>This page uses Cloudflare Turnstile to check you're human.</p>
+      <nav aria-label="Legal">
+        <a href="/privacy" data-privacy-modal>Privacy</a>
+        <a href="https://sprintsuite.uk/license" data-licence-modal>License Terms</a>
+      </nav>
+    </footer>
 
-    <div class="workspace">
-      <!-- #2: live presence as a left rail (room mode only; renderPresence targets it,
-           sets hidden when empty so local mode reserves no space). -->
-      <div id="presence" class="presence" hidden></div>
-      <main class="board" id="board"></main>
-      <aside class="backlog" id="backlog" aria-label="Backlog"></aside>
-    </div>
-
-    <div class="toast" id="toast" role="status" hidden></div>
-
-    <!-- phase2-build5: live-cursor overlay (room mode only — main.js populates it
-         when IN_ROOM). A FIXED, full-viewport, pointer-events:none layer so it
-         never intercepts a board click or a dragula drop, and lives OUTSIDE #board
-         so render()'s replaceChildren never wipes it (R5). Inert + empty in local
-         mode. -->
-    <div class="cursor-layer" id="cursor-layer" aria-hidden="true"></div>
-
-    <!-- dragula is a vendored global; load it before the modules so window.dragula
-         exists when main.js wires the board (Brief 3). -->
-    <script src="/vendor/dragula/dragula.min.js"></script>
-    <script type="module" src="/js/oscilloscope.js"></script>
-    <script type="module" src="/js/main.js"></script>
+    <script type="module" src="/js/splash-page.js"></script>
+    <script type="module" src="/js/licence-modal.js"></script>
+    <script type="module" src="/js/privacy-modal.js"></script>
   </body>
 </html>

@@ -20,7 +20,7 @@ import { isViolation, locationLabel, depLabel, storyLocation } from "./dep-selec
 
 /**
  * @typedef {import("./store.js").PlanState} PlanState
- * @typedef {{ title: string, summary: string, points: number, epicTitle: string | null, inViolation: boolean, stretch: boolean }} StoryRow
+ * @typedef {{ title: string, summary: string, points: number, epicTitle: string | null, inViolation: boolean, stretch: boolean, blockedBy: string[] }} StoryRow
  * @typedef {{ name: string, startDate: string, endDate: string, isPartial: boolean,
  *   capacity: number, placed: number, pillState: "neutral"|"amber"|"red", overBy: number,
  *   stretchPoints: number, stories: StoryRow[] }} SprintBlock
@@ -65,6 +65,7 @@ export function reportModel(state) {
       epicTitle: epicTitle(st.epicId),
       inViolation: violatingIds.has(id),
       stretch: st.stretch ?? false, // phase2-build6: per-story truth; absent = false
+      blockedBy: deps.filter((d) => d.blockedId === id).map((d) => stories[d.blockerId]?.title ?? d.blockerId),
     };
   };
 
@@ -131,7 +132,7 @@ const mdEscape = (/** @type {unknown} */ v) => String(v).replace(/[\\`*_|]/g, (c
 
 /** HTML: entity-encode the ampersand (first), angle brackets, and double-quote
  * so user text can never be read as markup. */
-const htmlEscape = (/** @type {unknown} */ v) =>
+export const htmlEscape = (/** @type {unknown} */ v) =>
   String(v)
     .replace(/&/g, "&amp;")
     .replace(/</g, "&lt;")
@@ -141,7 +142,8 @@ const htmlEscape = (/** @type {unknown} */ v) =>
 /** CSV: RFC-4180 — wrap a field in double quotes and double any inner quote when
  * it contains a comma, a quote, or a newline. */
 const csvField = (/** @type {unknown} */ v) => {
-  const s = String(v ?? "");
+  let s = String(v ?? "");
+  if (/^[=+\-@\t\r]/.test(s)) s = "'" + s; // spreadsheets read these as formulas
   return /[",\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
 };
 
@@ -227,7 +229,7 @@ export function toHtml(model) {
         ? `<table><thead><tr><th>Story</th><th class="num">Points</th></tr></thead><tbody>${body}</tbody></table>`
         : "";
       return (
-        `<section><h2>${h(sp.name)} <span class="dates">${sp.startDate} – ${sp.endDate}` +
+        `<section><h2>${h(sp.name)} <span class="dates">${h(sp.startDate)} – ${h(sp.endDate)}` +
         `${sp.isPartial ? " · partial" : ""}</span></h2>` +
         `<p class="cap ${sp.pillState}">Capacity ${sp.capacity} · placed ${sp.placed} · ${sp.pillState}</p>` +
         `${table}</section>`
@@ -273,7 +275,7 @@ export function toHtml(model) {
 </style></head>
 <body>
 <h1>${title}</h1>
-<p class="meta">${header.startDate} – ${header.endDate} · ${header.sprintCount} sprints · ${header.storyCount} stories · ${header.totalPlacedPoints}/${header.totalCapacity} pts</p>
+<p class="meta">${h(header.startDate)} – ${h(header.endDate)} · ${header.sprintCount} sprints · ${header.storyCount} stories · ${header.totalPlacedPoints}/${header.totalCapacity} pts</p>
 ${sections}
 <h2>Over-commitment</h2>
 ${over}

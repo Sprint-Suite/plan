@@ -28,41 +28,15 @@
   color: var(--plum);
 }
 
-/* --- Board file control (Screen 5, G8) -----------------------------------
-   The top-bar Save / load buttons reuse the suite .btn chrome but take the plum
-   accent on hover and focus (G4: plum is the app identity). No capacity colours
-   here — amber/red mean capacity and nothing else. */
-.tbacts #tb-export:hover,
-.tbacts #tb-import:hover,
-.tbacts #tb-demo:hover,
-.tbacts #tb-clear:hover {
+/* --- Board file control ---------------------------------------------------
+   The top-bar Save button takes the plum accent on hover and focus. No capacity
+   colours here: amber/red mean capacity and nothing else. */
+.tbacts #tb-export:hover {
   border-color: var(--plum);
   color: var(--plum);
 }
 
-.tbacts #tb-export:focus-visible,
-.tbacts #tb-import:focus-visible {
-  outline: none;
-  border-color: var(--plum);
-  box-shadow: 0 0 0 3px var(--plumwash);
-}
-
-/* --- Return to Suite (Brief 10 R4) ----------------------------------------
-   A plain, always-visible, account-free link back to the hub (sprintplan is
-   free/ungated, so NO auth-client snippet — the link is static, not revealed
-   by /auth/whoami). Same plum accent + focus ring as every plan control; the
-   #glyph-suite mark carries the suite identity at rest. */
-.tbacts .suite-return .mk {
-  color: var(--plum);
-  display: flex;
-}
-
-.tbacts .suite-return:hover {
-  border-color: var(--plum);
-  color: var(--plum);
-}
-
-.tbacts .suite-return:focus-visible {
+.tbacts #tb-export:focus-visible {
   outline: none;
   border-color: var(--plum);
   box-shadow: 0 0 0 3px var(--plumwash);
@@ -764,112 +738,6 @@
   z-index: 20;
 }
 
-/* --- Resume / New-plan prompt (Screen 3, Brief 6) -------------------------- */
-/* Reuses the .modal-overlay / .modal-card chrome. Plum accent for the primary
-   action and focus rings; danger-ghost for the destructive Start-new; mono for
-   every number, the relative time, and the summary. NO capacity colours here —
-   amber/red mean capacity and nothing else (so the invalid reason is neutral). */
-
-.rp-card {
-  max-width: 440px;
-}
-
-.rp-eyebrow {
-  color: var(--plum);
-  margin-bottom: 8px;
-}
-
-.rp-card .modal-heading {
-  margin-bottom: 4px;
-}
-
-.rp-meta {
-  font-size: 13px;
-  color: var(--soft);
-  margin-bottom: 14px;
-}
-
-.rp-summary {
-  font-size: 12.5px;
-  color: var(--ink);
-  background: var(--bone);
-  border: 1px solid var(--line2);
-  border-radius: 8px;
-  padding: 10px 12px;
-  margin-bottom: 18px;
-}
-
-.rp-actions {
-  display: flex;
-  gap: 10px;
-}
-
-/* A class with display:flex would otherwise beat the [hidden] UA rule. */
-.rp-actions[hidden] {
-  display: none;
-}
-
-.rp-resume {
-  background: var(--plum);
-  color: #fff;
-  border-color: var(--plum);
-}
-
-.rp-resume:hover {
-  filter: brightness(1.08);
-}
-
-.rp-resume:focus-visible,
-.rp-import:focus-visible {
-  outline: 2px solid var(--plum);
-  outline-offset: 2px;
-}
-
-.rp-startnew {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  margin-top: 14px;
-  padding: 14px;
-  background: var(--bone);
-  border: 1px solid var(--line2);
-  border-radius: 8px;
-}
-
-.rp-startnew[hidden] {
-  display: none;
-}
-
-.rp-warn {
-  font-size: 13px;
-  color: var(--ink);
-  margin: 0;
-}
-
-.rp-confirm-row {
-  display: flex;
-  gap: 8px;
-}
-
-.rp-reason {
-  font-size: 13.5px;
-  color: var(--ink);
-  margin-bottom: 10px;
-}
-
-.rp-import {
-  display: inline-block;
-  margin-top: 18px;
-  padding: 0;
-  background: none;
-  border: none;
-  font: inherit;
-  font-size: 13px;
-  color: var(--plum);
-  text-decoration: underline;
-  cursor: pointer;
-}
-
 /* --- Dependencies (Brief 7) -------------------------------------------------
    The shared D badge (plum/ink, neutral this slice — the board-side red is
    slice 2). The card-editor section: existing links as rows (a violating row
@@ -1034,29 +902,13 @@
   box-shadow: 0 0 0 3px var(--plumwash);
 }
 
-/* MP4 — collaborate dialog: a short hint + a stacked blend-mode picker. Reuses
-   the modal .field/.btn vocabulary; only the radio layout is new. */
+/* A short hint line inside a modal body. */
 .field-hint {
   font-size: 13px;
   color: var(--ink-soft, #555);
   margin: 0 0 4px;
 }
-.collab-modes {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-.collab-mode {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  cursor: pointer;
-}
-
-/* MP5 — live presence strip (room mode). Initial chips with a guest marker. */
-/* #2 (phase2-build4): presence is a vertical LEFT RAIL inside .workspace, room
-   mode only (renderPresence sets `hidden` when empty, so local mode reserves no
-   space). The chips keep their pill vocabulary, stacked. */
+/* Presence: a vertical rail of name chips inside .workspace; hidden while empty. */
 .presence {
   display: flex;
   flex-direction: column;
@@ -1076,10 +928,6 @@
   background: var(--plumwash, oklch(0.95 0.03 290));
   color: var(--ink, #222);
 }
-.presence-chip.is-guest {
-  background: var(--surface-2, #eee);
-  color: var(--ink-soft, #555);
-}
 .presence-initial {
   display: inline-flex;
   align-items: center;
@@ -1090,9 +938,6 @@
   background: var(--plum, oklch(0.55 0.13 290));
   color: #fff;
   font-weight: 600;
-}
-.presence-chip.is-guest .presence-initial {
-  background: #999;
 }
 
 /* === phase2-build3 ======================================================== */
@@ -1312,3 +1157,125 @@
   text-overflow: ellipsis;
   /* background is set inline to the participant's colour */
 }
+
+/* Not-found and closed state: replaces the whole board. */
+body[data-state="not-found"] > :not(#not-found) {
+  display: none !important;
+}
+.not-found {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  min-height: 100vh;
+  padding: 24px;
+  text-align: center;
+}
+.not-found[hidden] {
+  display: none;
+}
+
+/* --- Facilitator controls and closed overlay (functional styling) -------- */
+.fac-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.fac-controls[hidden],
+.closed-overlay[hidden] {
+  display: none;
+}
+#fac-menu .export-menu-list {
+  right: 0;
+  left: auto;
+}
+.close-exports {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+.confluence-copy {
+  max-height: 40vh;
+  overflow: auto;
+  margin-top: 12px;
+  padding: 8px;
+  border: 1px solid var(--line2);
+  background: #fff;
+  white-space: normal;
+}
+.closed-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  padding: 24px;
+  text-align: center;
+  background: var(--panel);
+}
+
+/* --- Splash, privacy page and the licence/privacy pop-ups ---------------- */
+  /* Licence popup (licence-modal.js). Padding sits on the parts so a click on the dialog itself is a backdrop click. */
+  .ins dialog.licence-modal{margin:auto; padding:0; width:min(760px, calc(100vw - 32px)); max-height:calc(100dvh - 32px); border:1px solid var(--line2); border-radius:12px; background:var(--panel); color:var(--ink); box-shadow:0 30px 70px -40px oklch(0.3 0.05 240 / 0.8);}
+  .ins dialog.licence-modal[open]{display:flex; flex-direction:column;}
+  .ins dialog.licence-modal::backdrop{background:oklch(0.235 0.013 250 / 0.35); backdrop-filter:blur(6px); -webkit-backdrop-filter:blur(6px);}
+  .ins .licence-modal__head{padding:22px 26px 12px; border-bottom:1px solid var(--line);}
+  .ins .licence-modal__head h2{font-size:22px; outline:none;}
+  .ins .licence-modal__meta{margin-top:4px; font-size:13px; color:var(--faint);}
+  .ins .licence-modal__body{overflow:auto; padding:18px 26px; min-height:0;}
+  .ins .licence-modal__body p{font-size:15px; line-height:1.65; margin-bottom:14px; max-width:74ch;}
+  .ins .licence-modal__foot{display:flex; justify-content:flex-end; padding:12px 26px 18px; border-top:1px solid var(--line);}
+.ins .licence-modal__body h3 { font-size: 16px; margin: 18px 0 8px; }
+.ins .licence-modal__body ul { margin: 0 0 14px; padding-left: 1.25rem; list-style: disc; line-height: 1.6; }
+.splash-header { padding: 14px 24px; border-bottom: 1px solid var(--line2); background: var(--panel); }
+.splash-header .brand { display: inline-flex; align-items: center; gap: 8px; color: var(--accent); font-weight: 700; }
+.splash-main {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 40px;
+  align-items: start;
+  width: min(980px, calc(100% - 32px));
+  margin: 48px auto;
+}
+.splash-intro h1 { font-size: 34px; line-height: 1.15; margin-bottom: 14px; }
+.splash-intro p { font-size: 17px; line-height: 1.6; color: var(--soft); max-width: 46ch; }
+.splash-panel {
+  background: var(--panel);
+  border: 1px solid var(--line2);
+  border-radius: 14px;
+  padding: 24px 26px;
+}
+.splash-panel h2 { font-size: 22px; margin-bottom: 14px; }
+.splash-form { display: flex; flex-direction: column; gap: 8px; }
+.splash-form .field-label { font-size: 13px; color: var(--soft); margin-top: 6px; }
+.splash-form .check[hidden] { display: none; }
+.splash-turnstile { margin: 10px 0 4px; min-height: 65px; }
+.splash-error { color: var(--melondeep, oklch(0.43 0.16 20)); font-size: 14px; }
+.splash-error[hidden] { display: none; }
+.splash-footer {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 12px;
+  width: min(980px, calc(100% - 32px));
+  margin: 0 auto 32px;
+  font-size: 13px;
+  color: var(--faint);
+}
+.splash-footer nav { display: flex; gap: 16px; }
+.splash-footer a { color: var(--faint); }
+.privacy-page { width: min(720px, calc(100% - 32px)); margin: 32px auto; }
+.privacy-page h1 { font-size: 30px; margin-bottom: 14px; }
+.privacy-page h2 { margin: 28px 0 10px; font-size: 18px; }
+.privacy-page p, .privacy-page li { line-height: 1.65; }
+.privacy-page p { margin-bottom: 14px; }
+.privacy-page ul { margin: 0 0 14px; padding-left: 1.25rem; list-style: disc; }
+.privacy-page a { color: var(--accent); }
+.legal-meta { color: var(--faint); font-size: 13px; }
+.link-row { display: grid; grid-template-columns: 1fr auto; gap: 6px 8px; align-items: center; margin-bottom: 14px; }
+.link-row .field-label { grid-column: 1 / -1; font-size: 13px; color: var(--soft); }

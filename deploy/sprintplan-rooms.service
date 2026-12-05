@@ -9,7 +9,12 @@ After=network.target
 Type=simple
 User=davidj
 WorkingDirectory=/var/www/plan
-# Secrets + config live here (NOT committed) — see the runbook for the keys.
+Environment=NODE_ENV=production
+# Secrets + config live here (NOT committed). Required names:
+#   PUBLIC_ORIGIN               e.g. the site origin (comma list allowed)
+#   TURNSTILE_SITE_KEY, TURNSTILE_SECRET_KEY
+#   TURNSTILE_EXPECTED_HOSTNAME optional, default sprintplan.uk
+# Optional: PORT, ROOMS_DB.
 EnvironmentFile=/var/www/plan/.env.rooms
 ExecStart=/usr/bin/node /var/www/plan/server/start.js
 Restart=always
