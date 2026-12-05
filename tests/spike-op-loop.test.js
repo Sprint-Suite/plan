@@ -237,6 +237,27 @@ test("settings ops are allowed: each regenerates a valid plan; an out-of-range v
   } finally { cleanup(); }
 });
 
+test("hostile settings payloads are refused before sprints are regenerated", () => {
+  const { db, cleanup } = freshDb();
+  try {
+    const room = seedRoom(db, seedDoc([addStory("S1")]));
+    const before = { version: room.version, doc: JSON.stringify(room.doc) };
+    const hostile = [
+      ["SET_SPRINT_WEEKS", 1e-7], ["SET_SPRINT_WEEKS", 0.00001], ["SET_SPRINT_WEEKS", "1"],
+      ["SET_DURATION_MONTHS", 1e9], ["SET_DURATION_MONTHS", 1.5], ["SET_DURATION_MONTHS", null],
+      ["SET_VELOCITY", Infinity], ["SET_BUFFER_PCT", -1], ["SET_START_DATE", "not-a-date"],
+    ];
+    const started = performance.now();
+    for (const [type, payload] of hostile) {
+      const r = applyOp(db, room, { type, payload }, LIMITS, CLOCK);
+      assert.equal(r.ok, false, `${type} ${String(payload)} must be refused`);
+    }
+    assert.ok(performance.now() - started < 500, "refusals must not regenerate sprints");
+    assert.equal(room.version, before.version);
+    assert.equal(JSON.stringify(room.doc), before.doc);
+  } finally { cleanup(); }
+});
+
 // phase2-build4 #10: SET_PLAN_TITLE is allow-listed so the room name (= plan
 // title) can be edited and broadcast live. The first op-loop vocabulary addition
 // in the Phase 2 arc (a deliberate, director-ruled trade for an editable room name).

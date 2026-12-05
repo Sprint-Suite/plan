@@ -8,11 +8,12 @@
 import { reduce } from "../public/js/store.js";
 import { validatePlan } from "../public/js/plan-io.js";
 import { commitPlan } from "./db.js";
+import { checkSettings } from "../public/js/plan-contract.js";
 
 /**
  * The wire ops. Each serialises safely under arrival order + validatePlan.
- * Settings ops regenerate the sprints; validatePlan checks the ranges and that
- * the sprints equal what the settings generate. EDIT_STORY is a field delta
+ * Settings ops regenerate the sprints, so checkCommand checks their ranges
+ * first; validatePlan then checks the sprints equal what the settings generate. EDIT_STORY is a field delta
  * merged against the latest story, so it needs no version gate.
  */
 const ALLOWED = new Set([
@@ -23,6 +24,15 @@ const ALLOWED = new Set([
   "SET_START_DATE", "SET_DURATION_MONTHS", "SET_SPRINT_WEEKS", "SET_VELOCITY", "SET_BUFFER_PCT",
 ]);
 
+/** Settings ops and the field each sets; ranges are checked before reduce regenerates sprints. */
+const SETTING_FIELDS = /** @type {Record<string, string>} */ ({
+  SET_START_DATE: "startDate",
+  SET_DURATION_MONTHS: "durationMonths",
+  SET_SPRINT_WEEKS: "sprintWeeks",
+  SET_VELOCITY: "velocity",
+  SET_BUFFER_PCT: "bufferPct",
+});
+
 /** @typedef {{ ok: true, version: number, op: { type: string, payload: any } } | { ok: false, reason: string } | { ok: false, closed: true, reason: "closed" }} OpResult */
 
 /**
@@ -32,6 +42,9 @@ const ALLOWED = new Set([
  * @returns {string | null} a rejection reason, or null when acceptable
  */
 function checkCommand(doc, type, p) {
+  if (Object.hasOwn(SETTING_FIELDS, type)) {
+    return checkSettings({ ...doc.settings, [SETTING_FIELDS[type]]: p });
+  }
   if (type === "ADD_EPIC" && (typeof p?.id !== "string" || Object.hasOwn(doc.epics, p.id))) {
     return "an epic needs a new id";
   }

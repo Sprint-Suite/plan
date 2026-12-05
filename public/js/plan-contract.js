@@ -40,16 +40,25 @@ function checkShape(plan) {
   return null;
 }
 
-/** @param {any} plan @returns {string | null} */
-function checkMetaAndSettings({ meta, settings }) {
-  if (meta.schemaVersion !== SCHEMA_VERSION) return "unexpected schema version";
-  if (meta.title !== null && typeof meta.title !== "string") return "plan title must be text";
+/**
+ * The settings ranges. Shared with the server op guard, which must check them
+ * BEFORE the reducer regenerates sprints from them.
+ * @param {any} settings @returns {string | null}
+ */
+export function checkSettings(settings) {
   if (!isISODate(settings.startDate)) return "invalid start date";
   if (!isIntIn(settings.durationMonths, 1, 3)) return "invalid plan duration";
   if (!isIntIn(settings.sprintWeeks, 1, 4)) return "invalid sprint length";
   if (!isIntIn(settings.velocity, 1, MAX_VELOCITY)) return "invalid velocity";
   if (!isIntIn(settings.bufferPct, 0, 99)) return "invalid buffer";
   return null;
+}
+
+/** @param {any} plan @returns {string | null} */
+function checkMetaAndSettings({ meta, settings }) {
+  if (meta.schemaVersion !== SCHEMA_VERSION) return "unexpected schema version";
+  if (meta.title !== null && typeof meta.title !== "string") return "plan title must be text";
+  return checkSettings(settings);
 }
 
 const SPRINT_FACTS = ["index", "name", "startDate", "endDate", "days", "isPartial"];
