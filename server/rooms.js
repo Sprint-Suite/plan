@@ -16,7 +16,6 @@
 import { reduce } from "../public/js/store.js";
 import { validatePlan } from "../public/js/plan-io.js";
 import { commitPlan } from "./db.js";
-import { LIMITS } from "./limits.js";
 
 /**
  * The 11 wire ops. All serialise safely under arrival order + validatePlan; EDIT_STORY

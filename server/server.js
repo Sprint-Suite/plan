@@ -273,7 +273,8 @@ function handleMessage(/** @type {any} */ { db, hub, limits }, /** @type {any} *
   const nack = (/** @type {string} */ reason) => hub.send(ws, { type: "nack", opId: msg.opId, reason });
   if (!ws.meta.opBucket.take()) return nack("too many changes, slow down");
 
-  const result = applyOp(db, room, { type: msg.op?.type, payload: msg.op?.payload }, limits, { now: Date.now(), cutoff: Date.now() - limits.planIdleMs });
+  const now = Date.now();
+  const result = applyOp(db, room, { type: msg.op?.type, payload: msg.op?.payload }, limits, { now, cutoff: now - limits.planIdleMs });
   // The EFFECTIVE op is broadcast (the merged full payload for EDIT_STORY), so
   // every client reduces a complete payload.
   if (result.ok) hub.broadcast(ws.meta.roomId, { type: "op", opId: msg.opId, op: result.op, version: result.version });

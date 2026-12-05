@@ -82,8 +82,8 @@ test("rotateFacilitator: the second of two racing rotations is refused", () => {
   const b = join(db, "b", true);
   assert.equal(rotateFacilitator(db, { planId: "p1", participantId: a, facilitatorHash: hashSecret("n1") }), true);
   assert.equal(rotateFacilitator(db, { planId: "p1", participantId: b, facilitatorHash: hashSecret("n2") }), false);
-  assert.equal(isFacilitator(db, b), false);
-  assert.equal(isFacilitator(db, a), true);
+  assert.equal(isFacilitator(db, b, "p1"), false);
+  assert.equal(isFacilitator(db, a, "p1"), true);
   assert.equal(loadPlanMeta(db, "p1")?.facilitatorHash, hashSecret("n1"));
 });
 
@@ -95,4 +95,20 @@ test("rotateTeamSecret refuses a non-facilitator", () => {
   const f = join(db, "f", true);
   assert.equal(rotateTeamSecret(db, { planId: "p1", participantId: f, teamSecret: "new" }), true);
   assert.equal(loadPlanMeta(db, "p1")?.teamSecret, "new");
+});
+
+test("loadPlanMeta returns null for a missing plan", () => {
+  assert.equal(loadPlanMeta(seeded(), "nope"), null);
+});
+
+test("a facilitator of one plan cannot rotate another plan's secrets", () => {
+  const db = seeded();
+  createPlan(db, { id: "p2", teamSecret: "team2", facilitatorHash: hashSecret("fac2"), doc: doc(), now: 1000 });
+  const fx = join(db, "fx", true);
+  assert.equal(rotateTeamSecret(db, { planId: "p2", participantId: fx, teamSecret: "evil" }), false);
+  assert.equal(rotateFacilitator(db, { planId: "p2", participantId: fx, facilitatorHash: hashSecret("evil") }), false);
+  const meta = loadPlanMeta(db, "p2");
+  assert.equal(meta?.teamSecret, "team2");
+  assert.equal(meta?.facilitatorHash, hashSecret("fac2"));
+  assert.equal(meta?.facilitatorGen, 1);
 });

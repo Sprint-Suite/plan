@@ -75,10 +75,10 @@ export function createPlan(db, { id, teamSecret, facilitatorHash, doc, now }) {
 export function loadPlanMeta(db, id) {
   const r = /** @type {any} */ (db.prepare(
     "SELECT id, team_secret, facilitator_hash, facilitator_gen, last_edit_at FROM plans WHERE id = ?").get(id));
-  return r && {
+  return r ? {
     id: r.id, teamSecret: r.team_secret, facilitatorHash: r.facilitator_hash,
     facilitatorGen: r.facilitator_gen, lastEditAt: r.last_edit_at,
-  };
+  } : null;
 }
 
 /**
@@ -136,11 +136,12 @@ export function findParticipant(db, planId, tokenHash) {
   return r ? { id: r.id, name: r.name } : null;
 }
 
-/** @param {Db} db @param {string} participantId */
-export function isFacilitator(db, participantId) {
+/** Facilitator of THIS plan: the participant belongs to it and holds its current generation.
+ * @param {Db} db @param {string} participantId @param {string} planId */
+export function isFacilitator(db, participantId, planId) {
   const r = /** @type {any} */ (db.prepare(
     `SELECT 1 AS ok FROM participants p JOIN plans pl ON pl.id = p.plan_id
-     WHERE p.id = ? AND p.facilitator_gen = pl.facilitator_gen`).get(participantId));
+     WHERE p.id = ? AND p.plan_id = ? AND p.facilitator_gen = pl.facilitator_gen`).get(participantId, planId));
   return !!r;
 }
 
@@ -153,7 +154,7 @@ export function promoteToFacilitator(db, participantId) {
 /** @param {Db} db @param {{ planId: string, participantId: string, teamSecret: string }} p */
 export function rotateTeamSecret(db, { planId, participantId, teamSecret }) {
   return db.transaction(() => {
-    if (!isFacilitator(db, participantId)) return false;
+    if (!isFacilitator(db, participantId, planId)) return false;
     db.prepare("UPDATE plans SET team_secret = ? WHERE id = ?").run(teamSecret, planId);
     return true;
   })();
@@ -162,7 +163,7 @@ export function rotateTeamSecret(db, { planId, participantId, teamSecret }) {
 /** @param {Db} db @param {{ planId: string, participantId: string, facilitatorHash: string }} p */
 export function rotateFacilitator(db, { planId, participantId, facilitatorHash }) {
   return db.transaction(() => {
-    if (!isFacilitator(db, participantId)) return false;
+    if (!isFacilitator(db, participantId, planId)) return false;
     db.prepare("UPDATE plans SET facilitator_gen = facilitator_gen + 1, facilitator_hash = ? WHERE id = ?").run(facilitatorHash, planId);
     promoteToFacilitator(db, participantId);
     return true;
