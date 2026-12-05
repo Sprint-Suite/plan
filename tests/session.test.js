@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import {
   planIdFromPath, readAndStripFragment, buildHello,
   loadToken, saveToken, clearToken, loadName, saveName, takeNewPlanSecrets,
+  safeStorage, pendingSecrets, clearPendingSecrets,
 } from "../public/js/session.js";
 
 const PLAN = "AbCdEfGhIjKlMnOpQrStUv";
@@ -83,4 +84,45 @@ test("takeNewPlanSecrets rejects malformed secrets and still removes the key", (
   const store = { getItem: (k) => data.get(k) ?? null, setItem: (k, v) => data.set(k, v), removeItem: (k) => data.delete(k) };
   assert.equal(takeNewPlanSecrets(store, PLAN), null);
   assert.equal(data.has(key), false);
+});
+
+test("safeStorage returns the storage, or null when reading the property throws", () => {
+  const store = memoryStorage();
+  assert.equal(safeStorage(() => /** @type {any} */ (store)), store);
+  assert.equal(safeStorage(() => { throw new DOMException("blocked", "SecurityError"); }), null);
+});
+
+test("every storage helper is a no-op on null or throwing storage", () => {
+  const throwing = { getItem() { throw new Error("x"); }, setItem() { throw new Error("x"); }, removeItem() { throw new Error("x"); } };
+  for (const store of [null, throwing]) {
+    assert.equal(loadToken(store, PLAN), null);
+    assert.equal(loadName(store), null);
+    saveToken(store, PLAN, T);
+    saveName(store, "Ann");
+    clearToken(store, PLAN);
+    clearPendingSecrets(store, PLAN);
+    assert.deepEqual(pendingSecrets(store, PLAN, {}), {});
+    assert.deepEqual(pendingSecrets(store, PLAN, { facilitatorSecret: F }), { facilitatorSecret: F });
+    assert.equal(takeNewPlanSecrets(store, PLAN), null);
+  }
+});
+
+test("pending secrets survive a reload until cleared, per plan", () => {
+  const tab = memoryStorage();
+  assert.deepEqual(pendingSecrets(tab, PLAN, { teamSecret: T }), { teamSecret: T });
+  assert.deepEqual(pendingSecrets(tab, PLAN, {}), { teamSecret: T }, "a reload without the fragment reads the kept copy");
+  assert.equal(tab.getItem(`sprintplan:pending:${PLAN}`) !== null, true);
+  assert.deepEqual(pendingSecrets(tab, "ZZZZZZZZZZZZZZZZZZZZZZ", {}), {}, "another plan's copy is not used");
+  assert.deepEqual(pendingSecrets(tab, PLAN, { facilitatorSecret: F }), { facilitatorSecret: F }, "a fresh fragment replaces it");
+  assert.deepEqual(pendingSecrets(tab, PLAN, {}), { facilitatorSecret: F });
+  clearPendingSecrets(tab, PLAN);
+  assert.deepEqual(pendingSecrets(tab, PLAN, {}), {});
+});
+
+test("a malformed kept copy is ignored", () => {
+  const tab = memoryStorage();
+  tab.setItem(`sprintplan:pending:${PLAN}`, JSON.stringify({ teamSecret: "short" }));
+  assert.deepEqual(pendingSecrets(tab, PLAN, {}), {});
+  tab.setItem(`sprintplan:pending:${PLAN}`, "{nope");
+  assert.deepEqual(pendingSecrets(tab, PLAN, {}), {});
 });

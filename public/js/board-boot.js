@@ -7,9 +7,10 @@
 
 import { createRoomStore, wsTransport } from "./sync-client.js";
 import { promptForName } from "./room-gate.js";
+import { admitToPlan } from "./admission.js";
 import {
-  planIdFromPath, readAndStripFragment, buildHello,
-  loadToken, saveToken, clearToken, loadName, saveName,
+  planIdFromPath, readAndStripFragment, safeStorage, pendingSecrets, clearPendingSecrets,
+  saveToken, saveName,
 } from "./session.js";
 
 const NOT_FOUND = "This plan doesn't exist or has been closed.";
@@ -48,24 +49,10 @@ function connect(hello, handlers) {
   });
 }
 
-/**
- * A stored token is tried first. If the server no longer knows it, it is
- * forgotten, and a secret in the link gets one fresh join.
- * @param {string} planId @param {import("./session.js").Fragment} frag @param {BoardHandlers} handlers
- * @returns {Promise<Partial<Attempt>>}
- */
-async function admit(planId, frag, handlers) {
-  const token = loadToken(localStorage, planId);
-  let name = loadName(localStorage);
-  const hasSecret = Boolean(frag.teamSecret || frag.facilitatorSecret);
-  if (!token && !hasSecret) return { reason: "not_found" };
-  if (!token && !name) name = await promptForName();
-  const first = await connect(buildHello({ planId, token, frag, name }), handlers);
-  if (first.reason !== "not_found" || !token) return { ...first, name };
-  clearToken(localStorage, planId);
-  if (!hasSecret) return first;
-  name = name ?? await promptForName();
-  return { ...(await connect(buildHello({ planId, token: null, frag, name }), handlers)), name };
+/** @param {import("./session.js").KeyStore | null} local @param {string} planId @param {import("./admission.js").Outcome} result */
+function remember(local, planId, { welcome, name }) {
+  if (welcome?.participantToken) saveToken(local, planId, welcome.participantToken);
+  if (name) saveName(local, name);
 }
 
 /**
@@ -73,14 +60,21 @@ async function admit(planId, frag, handlers) {
  * @returns {Promise<{ store: RoomStore, isFacilitator: boolean, teamLink?: string } | null>}
  */
 export async function bootPlan(handlers) {
-  const frag = readAndStripFragment(location, history);
+  const raw = readAndStripFragment(location, history);
   const planId = planIdFromPath(location.pathname);
-  const result = planId ? await admit(planId, frag, handlers) : { reason: "not_found" };
-  if (!planId || !result.welcome || !result.store) {
+  if (!planId) {
+    showNotFound();
+    return null;
+  }
+  const local = safeStorage(() => localStorage);
+  const tab = safeStorage(() => sessionStorage);
+  const frag = pendingSecrets(tab, planId, raw);
+  const result = await admitToPlan({ planId, frag, local, connect: (hello) => connect(hello, handlers), promptName: () => promptForName() });
+  if (result.reason === "not_found" || result.welcome) clearPendingSecrets(tab, planId);
+  if (!result.welcome || !result.store) {
     if (result.reason !== "lost") showNotFound(REFUSALS[result.reason ?? ""]);
     return null;
   }
-  if (result.welcome.participantToken) saveToken(localStorage, planId, result.welcome.participantToken);
-  if (result.name) saveName(localStorage, result.name);
+  remember(local, planId, result);
   return { store: result.store, isFacilitator: result.welcome.isFacilitator, teamLink: result.welcome.teamLink };
 }
