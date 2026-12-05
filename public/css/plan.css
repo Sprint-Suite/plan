@@ -47,27 +47,6 @@
   box-shadow: 0 0 0 3px var(--plumwash);
 }
 
-/* --- Return to Suite (Brief 10 R4) ----------------------------------------
-   A plain, always-visible, account-free link back to the hub (sprintplan is
-   free/ungated, so NO auth-client snippet — the link is static, not revealed
-   by /auth/whoami). Same plum accent + focus ring as every plan control; the
-   #glyph-suite mark carries the suite identity at rest. */
-.tbacts .suite-return .mk {
-  color: var(--plum);
-  display: flex;
-}
-
-.tbacts .suite-return:hover {
-  border-color: var(--plum);
-  color: var(--plum);
-}
-
-.tbacts .suite-return:focus-visible {
-  outline: none;
-  border-color: var(--plum);
-  box-shadow: 0 0 0 3px var(--plumwash);
-}
-
 /* --- Report export menu (Screen 5, G8) -----------------------------------
    The plan-summary export (Brief 9, P0 #6) is its OWN control, distinct from
    the board .json Save/Import above (a thin divider separates the two groups).
@@ -764,112 +743,6 @@
   z-index: 20;
 }
 
-/* --- Resume / New-plan prompt (Screen 3, Brief 6) -------------------------- */
-/* Reuses the .modal-overlay / .modal-card chrome. Plum accent for the primary
-   action and focus rings; danger-ghost for the destructive Start-new; mono for
-   every number, the relative time, and the summary. NO capacity colours here —
-   amber/red mean capacity and nothing else (so the invalid reason is neutral). */
-
-.rp-card {
-  max-width: 440px;
-}
-
-.rp-eyebrow {
-  color: var(--plum);
-  margin-bottom: 8px;
-}
-
-.rp-card .modal-heading {
-  margin-bottom: 4px;
-}
-
-.rp-meta {
-  font-size: 13px;
-  color: var(--soft);
-  margin-bottom: 14px;
-}
-
-.rp-summary {
-  font-size: 12.5px;
-  color: var(--ink);
-  background: var(--bone);
-  border: 1px solid var(--line2);
-  border-radius: 8px;
-  padding: 10px 12px;
-  margin-bottom: 18px;
-}
-
-.rp-actions {
-  display: flex;
-  gap: 10px;
-}
-
-/* A class with display:flex would otherwise beat the [hidden] UA rule. */
-.rp-actions[hidden] {
-  display: none;
-}
-
-.rp-resume {
-  background: var(--plum);
-  color: #fff;
-  border-color: var(--plum);
-}
-
-.rp-resume:hover {
-  filter: brightness(1.08);
-}
-
-.rp-resume:focus-visible,
-.rp-import:focus-visible {
-  outline: 2px solid var(--plum);
-  outline-offset: 2px;
-}
-
-.rp-startnew {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  margin-top: 14px;
-  padding: 14px;
-  background: var(--bone);
-  border: 1px solid var(--line2);
-  border-radius: 8px;
-}
-
-.rp-startnew[hidden] {
-  display: none;
-}
-
-.rp-warn {
-  font-size: 13px;
-  color: var(--ink);
-  margin: 0;
-}
-
-.rp-confirm-row {
-  display: flex;
-  gap: 8px;
-}
-
-.rp-reason {
-  font-size: 13.5px;
-  color: var(--ink);
-  margin-bottom: 10px;
-}
-
-.rp-import {
-  display: inline-block;
-  margin-top: 18px;
-  padding: 0;
-  background: none;
-  border: none;
-  font: inherit;
-  font-size: 13px;
-  color: var(--plum);
-  text-decoration: underline;
-  cursor: pointer;
-}
-
 /* --- Dependencies (Brief 7) -------------------------------------------------
    The shared D badge (plum/ink, neutral this slice — the board-side red is
    slice 2). The card-editor section: existing links as rows (a violating row
@@ -1034,29 +907,13 @@
   box-shadow: 0 0 0 3px var(--plumwash);
 }
 
-/* MP4 — collaborate dialog: a short hint + a stacked blend-mode picker. Reuses
-   the modal .field/.btn vocabulary; only the radio layout is new. */
+/* A short hint line inside a modal body. */
 .field-hint {
   font-size: 13px;
   color: var(--ink-soft, #555);
   margin: 0 0 4px;
 }
-.collab-modes {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-.collab-mode {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  cursor: pointer;
-}
-
-/* MP5 — live presence strip (room mode). Initial chips with a guest marker. */
-/* #2 (phase2-build4): presence is a vertical LEFT RAIL inside .workspace, room
-   mode only (renderPresence sets `hidden` when empty, so local mode reserves no
-   space). The chips keep their pill vocabulary, stacked. */
+/* Presence: a vertical rail of name chips inside .workspace; hidden while empty. */
 .presence {
   display: flex;
   flex-direction: column;
@@ -1076,10 +933,6 @@
   background: var(--plumwash, oklch(0.95 0.03 290));
   color: var(--ink, #222);
 }
-.presence-chip.is-guest {
-  background: var(--surface-2, #eee);
-  color: var(--ink-soft, #555);
-}
 .presence-initial {
   display: inline-flex;
   align-items: center;
@@ -1090,9 +943,6 @@
   background: var(--plum, oklch(0.55 0.13 290));
   color: #fff;
   font-weight: 600;
-}
-.presence-chip.is-guest .presence-initial {
-  background: #999;
 }
 
 /* === phase2-build3 ======================================================== */
@@ -1311,4 +1161,22 @@
   overflow: hidden;
   text-overflow: ellipsis;
   /* background is set inline to the participant's colour */
+}
+
+/* Not-found and closed state: replaces the whole board. */
+body[data-state="not-found"] > :not(#not-found) {
+  display: none !important;
+}
+.not-found {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  min-height: 100vh;
+  padding: 24px;
+  text-align: center;
+}
+.not-found[hidden] {
+  display: none;
 }

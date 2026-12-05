@@ -1,9 +1,7 @@
 // @ts-check
 /**
- * The #3 name-on-join gate (phase2-build4). A blocking, non-dismissable prompt
- * shown in room mode before the socket opens whenever the joiner has no real
- * name. Returns the entered name; the room boot awaits it. View-only — the pure
- * decision (whether to prompt) is resolveJoinName in room-join.js.
+ * Blocking modals around joining a plan: the name prompt shown before a first
+ * join, and the connection-lost notice.
  */
 
 import { el } from "./dom.js";
@@ -16,10 +14,10 @@ import { openModal } from "./modal.js";
  * @param {string} [heading]
  * @returns {Promise<string>}
  */
-export function promptForName(heading = "Join the room") {
+export function promptForName(heading = "Join the plan") {
   return new Promise((resolve) => {
     const content = el("div", "modal-body");
-    content.append(el("p", "field-hint", "Enter your name so everyone in the room can see who's here."));
+    content.append(el("p", "field-hint", "Enter your name so everyone in the plan can see who's here."));
     const field = el("div", "field");
     field.append(el("label", "label", "Your name"));
     const input = /** @type {HTMLInputElement} */ (el("input", "input"));
@@ -31,7 +29,7 @@ export function promptForName(heading = "Join the room") {
 
     const footer = el("div", "modal-footer");
     const right = el("div", "modal-footer-right");
-    const submit = /** @type {HTMLButtonElement} */ (el("button", "btn btn-pri", "Join room"));
+    const submit = /** @type {HTMLButtonElement} */ (el("button", "btn btn-pri", "Join plan"));
     submit.setAttribute("type", "button");
     submit.disabled = true;
     right.append(submit);
@@ -62,7 +60,7 @@ export function promptForName(heading = "Join the room") {
  */
 export function showConnectionLost() {
   const content = el("div", "modal-body");
-  content.append(el("p", "field-hint", "The connection to this room was lost, so the board may be out of date. Reload to rejoin."));
+  content.append(el("p", "field-hint", "The connection to this plan was lost, so the board may be out of date. Reload to rejoin."));
   const footer = el("div", "modal-footer");
   const right = el("div", "modal-footer-right");
   const reload = /** @type {HTMLButtonElement} */ (el("button", "btn btn-pri", "Reload"));

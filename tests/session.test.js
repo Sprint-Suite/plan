@@ -1,0 +1,71 @@
+// @ts-check
+import { test } from "node:test";
+import assert from "node:assert/strict";
+
+import {
+  planIdFromPath, readAndStripFragment, buildHello,
+  loadToken, saveToken, clearToken, loadName, saveName,
+} from "../public/js/session.js";
+
+const PLAN = "AbCdEfGhIjKlMnOpQrStUv";
+const T = "t".repeat(43);
+const F = "f".repeat(43);
+
+/** A location/history pair: replaceState rewrites the location as a browser would. */
+function fakeLocation(path, hash) {
+  const loc = { pathname: path, search: "", hash, get href() { return `http://x${this.pathname}${this.search}${this.hash}`; } };
+  const calls = /** @type {string[]} */ ([]);
+  const hist = { state: null, replaceState(_s, _t, url) { calls.push(url); loc.hash = ""; } };
+  return { loc, hist, calls };
+}
+
+function memoryStorage() {
+  const m = new Map();
+  return {
+    getItem: (k) => (m.has(k) ? m.get(k) : null),
+    setItem: (k, v) => { m.set(k, String(v)); },
+    removeItem: (k) => { m.delete(k); },
+  };
+}
+
+test("strips the fragment and reads t and f", () => {
+  const { loc, hist, calls } = fakeLocation(`/plan/${PLAN}`, `#t=${T}&f=${F}`);
+  assert.deepEqual(readAndStripFragment(loc, hist), { teamSecret: T, facilitatorSecret: F });
+  assert.deepEqual(calls, [`/plan/${PLAN}`]);
+  assert.equal(loc.hash, "");
+  assert.deepEqual(readAndStripFragment(fakeLocation("/", `#f=${F}`).loc, hist), { facilitatorSecret: F });
+  assert.deepEqual(readAndStripFragment(fakeLocation("/", "").loc, hist), {});
+});
+
+test("a truncated secret is malformed", () => {
+  const { loc, hist, calls } = fakeLocation(`/plan/${PLAN}`, `#t=${T.slice(1)}`);
+  assert.deepEqual(readAndStripFragment(loc, hist), { malformed: true });
+  assert.equal(calls.length, 1, "the fragment is stripped even when malformed");
+  assert.deepEqual(readAndStripFragment(fakeLocation("/", "#x=1").loc, hist), { malformed: true });
+});
+
+test("planIdFromPath rejects other paths", () => {
+  assert.equal(planIdFromPath(`/plan/${PLAN}`), PLAN);
+  for (const p of ["/", `/plan/${PLAN}x`, `/plan/${PLAN.slice(1)}`, `/plans/${PLAN}`, `/plan/${PLAN}/extra`, `/x/plan/${PLAN}`]) {
+    assert.equal(planIdFromPath(p), null, p);
+  }
+});
+
+test("token round-trips per plan", () => {
+  const store = memoryStorage();
+  saveToken(store, PLAN, T);
+  assert.equal(loadToken(store, PLAN), T);
+  assert.equal(loadToken(store, "other-plan-id-aaaaaaaa"), null);
+  clearToken(store, PLAN);
+  assert.equal(loadToken(store, PLAN), null);
+  saveName(store, "Ann");
+  assert.equal(loadName(store), "Ann");
+});
+
+test("a stored token is sent without the team secret; a facilitator secret rides along", () => {
+  const frag = { teamSecret: T, facilitatorSecret: F };
+  assert.deepEqual(buildHello({ planId: PLAN, token: "p".repeat(43), frag, name: "Ann" }),
+    { type: "hello", planId: PLAN, participantToken: "p".repeat(43), facilitatorSecret: F });
+  assert.deepEqual(buildHello({ planId: PLAN, token: null, frag, name: "Ann" }),
+    { type: "hello", planId: PLAN, name: "Ann", teamSecret: T, facilitatorSecret: F });
+});

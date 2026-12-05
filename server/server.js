@@ -21,6 +21,7 @@ import { mountCreatePlan } from "./create-plan.js";
 import { attachUpgrades } from "./upgrade.js";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
+const PLAN_ID = /^[A-Za-z0-9_-]{22}$/;
 
 /** Without a configured verifier, creation is refused rather than allowed. */
 const refuseAll = async () => /** @type {const} */ ({ ok: false, reason: "unavailable" });
@@ -32,8 +33,18 @@ function createApp(db, limits, now, { serveStatic, verifyTurnstile, turnstileSit
   app.use(makeSecurityHeaders()); // first, so headers cover every response
   app.get("/health", (/** @type {any} */ _req, /** @type {any} */ res) => res.json({ ok: true }));
   mountCreatePlan(app, { db, limits, verifyTurnstile, siteKey: turnstileSiteKey, now });
-  if (serveStatic) app.use(express.static(pathJoin(__dirname, "..", "public")));
+  if (serveStatic) serveBoard(app);
   return app;
+}
+
+/** The static app, with /plan/<id> serving the board page. @param {any} app */
+function serveBoard(app) {
+  const publicDir = pathJoin(__dirname, "..", "public");
+  app.get("/plan/:id", (/** @type {any} */ req, /** @type {any} */ res, /** @type {any} */ next) => {
+    if (!PLAN_ID.test(req.params.id)) return next();
+    res.sendFile(pathJoin(publicDir, "board.html"));
+  });
+  app.use(express.static(publicDir));
 }
 
 /** A failed sweep is logged; the next interval tries again. @param {Parameters<typeof sweepIdlePlans>[0]} opts */
