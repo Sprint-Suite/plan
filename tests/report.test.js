@@ -291,3 +291,23 @@ test("the model and all three renderers mutate nothing (deep-frozen state surviv
   toCsv(m);
   assert.deepEqual(before, clone, "state byte-identical after model + all renderers");
 });
+
+test("CSV neutralises formula-leading cells", () => {
+  const titles = ["=1+1", "+x", "-x", "@x", "\tx", "\rx"];
+  let s = createInitialState("2026-07-06");
+  titles.forEach((t, i) => (s = reduce(s, story(`F${i}`, t, 1))));
+  const csv = toCsv(reportModel(s));
+  for (const t of titles.slice(0, 4)) assert.ok(csv.includes(`,'${t},`), t);
+  assert.ok(csv.includes(",'\tx,"));
+  assert.ok(csv.includes(`,"'\rx",`), "quoting still applied after the prefix");
+});
+
+test("HTML export escapes every date", () => {
+  const m = reportModel(fixture());
+  m.sprints[0].startDate = "<script>a</script>";
+  m.header.endDate = "<script>b</script>";
+  const html = toHtml(m);
+  assert.ok(html.includes("&lt;script&gt;a"));
+  assert.ok(html.includes("&lt;script&gt;b"));
+  assert.ok(!html.includes("<script>"));
+});
