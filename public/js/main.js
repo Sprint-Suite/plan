@@ -156,6 +156,14 @@ function flash(/** @type {string} */ text) {
 /** @type {ReturnType<typeof wireFacilitator> | null} */
 let facilitatorRef = null;
 
+/** Show the connection state in the top bar. @param {"live" | "offline"} status @param {string} text */
+function setConnectionStatus(status, text) {
+  const statusEl = document.getElementById("connection-status");
+  if (!statusEl) return;
+  statusEl.dataset.status = status;
+  statusEl.textContent = text;
+}
+
 // --- Join -------------------------------------------------------------------
 // Without a board (not found, refused, connection lost) the module stops here:
 // the awaited promise never settles.
@@ -163,17 +171,16 @@ const session = (await bootPlan({
   onNack: (reason) => flash(roomNackMessage(reason)),
   onPresence: renderPresence,
   onCursor: (msg) => handleCursor(/** @type {HTMLElement} */ (document.getElementById("board")), msg),
-  onDisconnect: showConnectionLost,
+  onDisconnect: () => {
+    setConnectionStatus("offline", "Disconnected");
+    showConnectionLost();
+  },
   onClosed: showClosed,
   onRole: (isFacilitator) => facilitatorRef?.setRole(isFacilitator),
   onTeamLink: (link) => facilitatorRef?.setTeamLink(link),
 })) ?? (await /** @type {Promise<never>} */ (new Promise(() => {})));
 const store = session.store;
-const statusEl = document.getElementById("connection-status");
-if (statusEl) {
-  statusEl.dataset.status = "live";
-  statusEl.textContent = "Live";
-}
+setConnectionStatus("live", "Live");
 
 // render() rebuilds the board and backlog, so dragula is rewired after each paint.
 // The first paint shows a placeholder until the server's state frame arrives.

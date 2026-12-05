@@ -1246,3 +1246,6 @@ body[data-state="not-found"] > :not(#not-found) {
   border-color: var(--lp-accent);
   box-shadow: 0 0 0 3px var(--lp-wash);
 }
+.shell .sh-status[data-status='offline']::before {
+  background: var(--red);
+}
