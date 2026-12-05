@@ -2,7 +2,7 @@
 // Child-process rooms server for crash-survival tests: a crash must not take
 // the test runner down with it. Prints the bound port on stdout.
 import { openDb, createRoom } from "../../server/db.js";
-import { startSpikeServer } from "../../server/server.js";
+import { startServer } from "../../server/server.js";
 
 const db = openDb(":memory:");
 // A room whose stored document is corrupt, so loading it throws during upgrade.
@@ -18,7 +18,7 @@ const slowAnonAuth = {
   mountRoutes: () => {},
 };
 
-const server = await startSpikeServer({
+const server = await startServer({
   db,
   auth: slowAnonAuth,
   seedRoom: { id: "r", companyId: "acme", shareToken: "t", mode: "open-link" },

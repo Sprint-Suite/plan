@@ -2,7 +2,7 @@
 /**
  * Production entrypoint for the multiplayer rooms service (MP6). systemd runs
  * this (see deploy/sprintplan-rooms.service). It only wires env + lifecycle —
- * the service behaviour is unchanged from startSpikeServer.
+ * the service behaviour is unchanged from startServer.
  *
  * Env (see docs/phase2-mp6-deploy-runbook.md):
  *   PORT          listen port on 127.0.0.1 (default 3014; apache proxies to it)
@@ -14,14 +14,14 @@
  */
 
 import { openDb } from "./db.js";
-import { startSpikeServer } from "./server.js";
+import { startServer } from "./server.js";
 
 const PORT = Number(process.env.PORT) || 3014;
 const ROOMS_DB = process.env.ROOMS_DB || "/var/www/plan/data/rooms.db";
 const SERVE_STATIC = process.env.SERVE_STATIC === "1";
 
 const db = openDb(ROOMS_DB);
-const server = await startSpikeServer({ db, port: PORT, serveStatic: SERVE_STATIC });
+const server = await startServer({ db, port: PORT, serveStatic: SERVE_STATIC });
 console.log(`sprintplan rooms service listening on ${server.httpUrl} (db=${ROOMS_DB}, serveStatic=${SERVE_STATIC})`);
 
 // Clean shutdown so systemd stop/restart releases the socket + db promptly.

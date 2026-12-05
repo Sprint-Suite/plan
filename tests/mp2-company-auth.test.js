@@ -12,7 +12,7 @@ import assert from "node:assert/strict";
 import { WebSocket } from "ws";
 
 import { openDb } from "../server/db.js";
-import { startSpikeServer } from "../server/server.js";
+import { startServer } from "../server/server.js";
 import { registerTestSession } from "../server/auth-seam.js";
 import { createAuthProvider } from "../server/auth.js";
 
@@ -23,7 +23,7 @@ before(async () => {
   registerTestSession("mgr-acme", { userId: "m1", company: "acme", entitled: true });
   registerTestSession("mem-acme", { userId: "u2", company: "acme", entitled: true });
   registerTestSession("globex", { userId: "g1", company: "globex", entitled: true });
-  server = await startSpikeServer({ db, port: 0 });
+  server = await startServer({ db, port: 0 });
 });
 after(() => { server.close(); db.close(); });
 

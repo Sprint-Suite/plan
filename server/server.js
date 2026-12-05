@@ -1,6 +1,6 @@
 // @ts-check
 /**
- * The rooms service: an express app (auth routes, POST /rooms) plus a ws server.
+ * The rooms service: an express app (auth routes, POST /api/plans) plus a ws server.
  *   - A ws upgrade is rate limited, authorized against the room's metadata and
  *     blend policy (decideUpgrade), then admitted into a capacity slot.
  *   - Each active room has ONE authoritative document (room-hub.js); every op
@@ -14,15 +14,15 @@ import { dirname, join as pathJoin } from "node:path";
 import express from "express";
 import { WebSocketServer } from "ws";
 
-import { loadPlan, loadPlanMeta, createPlan } from "./db.js";
+import { loadPlanMeta, createPlan } from "./db.js";
 import { newSecret, newPlanId, hashSecret } from "./secrets.js";
 import { makeSecurityHeaders } from "./middleware/securityHeaders.js";
 import { applyOp } from "./rooms.js";
 import { createAuthProvider } from "./auth.js";
-import { LIMITS, createTokenBucket, createWindowLimiter } from "./limits.js";
+import { LIMITS, createTokenBucket } from "./limits.js";
 import { createRoomHub } from "./room-hub.js";
+import { mountCreatePlan } from "./create-plan.js";
 import { createInitialState } from "../public/js/store.js";
-import { validatePlan, migratePlan } from "../public/js/plan-io.js";
 import { newId } from "../public/js/ids.js";
 import { PALETTE, paletteColour, pickColourIndex } from "../public/js/cursors.js";
 
@@ -56,39 +56,8 @@ function refuse(/** @type {any} */ socket, /** @type {number} */ code, /** @type
   socket.destroy();
 }
 
-/** The starting document for a new room: an imported plan (migrated, validated) or a blank board. */
-function initialDoc(/** @type {any} */ plan) {
-  if (plan == null) return { ok: true, plan: createInitialState("2026-01-05") };
-  const m = migratePlan(plan);
-  const v = m.ok ? validatePlan(m.plan) : m;
-  return v.ok ? { ok: true, plan: { ...v.plan, lastReturnedStoryIds: [] } } : v;
-}
-
-/**
- * POST /rooms — authed room creation. A room's company is the creator's session
- * company, never a client value. The body is parsed only after authentication.
- * @param {any} app @param {{ db: any, provider: any, limits: typeof LIMITS, now: () => number }} deps
- */
-function mountCreateRoom(app, { db, provider, limits, now }) {
-  const perUser = createWindowLimiter({ max: limits.roomsPerUserPerHour, windowMs: 60 * 60 * 1000, now });
-  app.post("/rooms", provider.requireAuth, express.json({ limit: limits.maxCreateBodyBytes }), (/** @type {any} */ req, /** @type {any} */ res) => {
-    const companyId = provider.companyOf(req);
-    const userId = provider.userOf(req);
-    if (!companyId || !userId) return res.status(403).json({ error: "no company on session" });
-    const mode = req.body?.mode === "open-link" ? "open-link" : "company-only";
-    const doc = initialDoc(req.body?.plan);
-    if (!doc.ok) return res.status(400).json({ error: doc.reason });
-    if (Buffer.byteLength(JSON.stringify(doc.plan), "utf8") > limits.maxDocBytes) {
-      return res.status(413).json({ error: "the plan is too large" });
-    }
-    if (!perUser.check(userId)) return res.status(429).json({ error: "too many rooms created; try again later" });
-    const id = newPlanId();
-    const shareToken = newSecret();
-    createPlan(db, { id, teamSecret: shareToken, facilitatorHash: hashSecret(newSecret()), doc: doc.plan, now: Date.now() });
-    perUser.record(userId); // only a room that was actually created counts
-    res.json({ id, companyId, shareToken, mode });
-  });
-}
+/** Without a configured verifier, creation is refused rather than allowed. */
+const refuseAll = async () => /** @type {const} */ ({ ok: false, reason: "unavailable" });
 
 /**
  * Start the server. Each instance holds its own hub, so tests are isolated.
@@ -102,9 +71,11 @@ function mountCreateRoom(app, { db, provider, limits, now }) {
  *   host?: string,
  *   limits?: Partial<typeof LIMITS>,
  *   now?: () => number,
+ *   verifyTurnstile?: import("./turnstile.js").TurnstileVerifier,
+ *   turnstileSiteKey?: string,
  * }} opts
  */
-export async function startSpikeServer({ db, port = 0, serveStatic = false, seedRoom = null, auth = null, host = "127.0.0.1", limits: overrides = {}, now = () => performance.now() }) {
+export async function startServer({ db, port = 0, serveStatic = false, seedRoom = null, auth = null, host = "127.0.0.1", limits: overrides = {}, now = () => performance.now(), verifyTurnstile = refuseAll, turnstileSiteKey = "" }) {
   const provider = auth ?? (await createAuthProvider(process.env));
   const limits = { ...LIMITS, ...overrides };
   if (seedRoom && !loadPlanMeta(db, seedRoom.id)) {
@@ -116,7 +87,7 @@ export async function startSpikeServer({ db, port = 0, serveStatic = false, seed
   app.use(makeSecurityHeaders()); // first, so headers cover every response
   app.get("/health", (/** @type {any} */ _req, /** @type {any} */ res) => res.json({ ok: true }));
   provider.mountRoutes(app);
-  mountCreateRoom(app, { db, provider, limits, now });
+  mountCreatePlan(app, { db, limits, verifyTurnstile, siteKey: turnstileSiteKey, now });
   if (serveStatic) app.use(express.static(pathJoin(__dirname, "..", "public")));
 
   const httpServer = createServer(app);

@@ -8,7 +8,7 @@ import assert from "node:assert/strict";
 import { WebSocket } from "ws";
 
 import { openDb, createRoom, loadRoom } from "../server/db.js";
-import { startSpikeServer } from "../server/server.js";
+import { startServer } from "../server/server.js";
 import { applyOp } from "../server/rooms.js";
 import { registerTestSession } from "../server/auth-seam.js";
 import { createInitialState, reduce } from "../public/js/store.js";
@@ -45,7 +45,7 @@ async function boot(opts = {}) {
     createRoom(db, { id: "r2", companyId: "acme", shareToken: "t", mode: "open-link", doc: createInitialState("2026-01-05") });
     createRoom(db, { id: "co", companyId: "acme", shareToken: "t", mode: "company-only", doc: createInitialState("2026-01-05") });
   }
-  const server = await startSpikeServer({ db, ...opts, db: opts.dbHandle ?? db });
+  const server = await startServer({ db, ...opts, db: opts.dbHandle ?? db });
   opened.servers.push(server);
   opened.dbs.push(db);
   return { db, server };

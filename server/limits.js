@@ -19,7 +19,12 @@ export const LIMITS = Object.freeze({
   cursorRate: 40, cursorBurst: 60,
   upgradeRate: 50, upgradeBurst: 100,
   maxRoomSockets: 50, maxTotalSockets: 500, maxPendingUpgrades: 100,
-  roomsPerUserPerHour: 20,
+  maxPlanNameLength: 80,
+  maxConcurrentTurnstile: 20,
+  createPerAddressPerHour: 10,
+  createGlobalPerHour: 200,
+  maxLivePlans: 5000,
+  maxParticipantsPerPlan: 200,
   maxNameLength: 40,
   // Server pings keep idle room tunnels open through proxies; a socket that
   // misses a whole interval without a pong is cut.

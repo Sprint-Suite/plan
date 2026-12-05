@@ -10,11 +10,11 @@ import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 
 import { openDb } from "../server/db.js";
-import { startSpikeServer } from "../server/server.js";
+import { startServer } from "../server/server.js";
 import { makeSecurityHeaders, DEFAULT_CSP } from "../server/middleware/securityHeaders.js";
 
 let db, server;
-before(async () => { db = openDb(":memory:"); server = await startSpikeServer({ db, port: 0 }); });
+before(async () => { db = openDb(":memory:"); server = await startServer({ db, port: 0 }); });
 after(() => { server.close(); db.close(); });
 
 test("rooms responses carry CSP + HSTS and no x-powered-by", async () => {

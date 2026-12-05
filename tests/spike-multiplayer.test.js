@@ -15,7 +15,7 @@ import { WebSocket } from "ws";
 
 import { reduce, createInitialState } from "../public/js/store.js";
 import { openDb, createRoom } from "../server/db.js";
-import { startSpikeServer } from "../server/server.js";
+import { startServer } from "../server/server.js";
 import { registerTestSession } from "../server/auth-seam.js";
 
 let db, server, base;
@@ -32,7 +32,7 @@ before(async () => {
   registerTestSession("acme-tok", { userId: "u1", company: "acme", entitled: true });
   registerTestSession("globex-tok", { userId: "u2", company: "globex", entitled: true });
 
-  server = await startSpikeServer({ db, port: 0 });
+  server = await startServer({ db, port: 0 });
   base = server.url;
 });
 

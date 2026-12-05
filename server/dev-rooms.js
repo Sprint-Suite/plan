@@ -10,10 +10,10 @@
  */
 
 import { openDb } from "./db.js";
-import { startSpikeServer } from "./server.js";
+import { startServer } from "./server.js";
 
 const db = openDb(":memory:");
-const server = await startSpikeServer({
+const server = await startServer({
   db,
   port: 3014,
   serveStatic: true,

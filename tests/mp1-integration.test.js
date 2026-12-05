@@ -14,14 +14,14 @@ import assert from "node:assert/strict";
 import { WebSocket } from "ws";
 
 import { openDb } from "../server/db.js";
-import { startSpikeServer } from "../server/server.js";
+import { startServer } from "../server/server.js";
 import { createRoomStore } from "../public/js/sync-client.js";
 
 let db, server;
 
 before(async () => {
   db = openDb(":memory:");
-  server = await startSpikeServer({
+  server = await startServer({
     db, port: 0,
     seedRoom: { id: "demo", companyId: "acme", shareToken: "demo", mode: "open-link" },
   });

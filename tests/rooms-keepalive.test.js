@@ -9,7 +9,7 @@ import assert from "node:assert/strict";
 import { WebSocket } from "ws";
 
 import { openDb, createRoom } from "../server/db.js";
-import { startSpikeServer } from "../server/server.js";
+import { startServer } from "../server/server.js";
 import { createInitialState } from "../public/js/store.js";
 
 const wait = (/** @type {number} */ ms) => new Promise((r) => setTimeout(r, ms));
@@ -21,7 +21,7 @@ afterEach(() => { for (const close of opened.splice(0)) close(); });
 async function boot() {
   const db = openDb(":memory:");
   createRoom(db, { id: "r", companyId: "acme", shareToken: "t", mode: "open-link", doc: createInitialState("2026-01-05") });
-  const server = await startSpikeServer({ db, limits: { pingIntervalMs: 50 } });
+  const server = await startServer({ db, limits: { pingIntervalMs: 50 } });
   opened.push(() => { server.close(); if (db.open) db.close(); });
   return { db, server };
 }
