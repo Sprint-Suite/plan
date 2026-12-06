@@ -43,19 +43,23 @@ function newFacilitatorLink({ db, hub }, ws, planId) {
 }
 
 /**
- * Each removed socket is marked before anything that can throw, so the message
- * guard shuts it out even if its close fails; one bad socket cannot stop the rest.
+ * Each removed socket is marked and detached before anything that can throw:
+ * the message guard ignores what it sends and no room traffic reaches it, even
+ * if its close fails. One bad socket cannot stop the rest.
  * @param {any} hub @param {string} planId @param {Set<string>} removed
  */
 function cutRemoved(hub, planId, removed) {
   const targets = hub.members(planId).filter((/** @type {any} */ s) => removed.has(s.meta.participantId));
-  for (const s of targets) s.meta.removed = true;
+  for (const s of targets) {
+    s.meta.removed = true;
+    hub.detach(planId, s);
+  }
   for (const s of targets) {
     try {
       hub.send(s, { type: "ended" });
       s.close(1000);
     } catch {
-      s.terminate();
+      try { s.terminate(); } catch { /* already detached and ignored */ }
     }
   }
 }
@@ -63,7 +67,6 @@ function cutRemoved(hub, planId, removed) {
 /** Tell each survivor (all Facilitators, by construction) the new link; a failed send stays silent. @param {any} hub @param {string} planId @param {string} link */
 function sendTeamLink(hub, planId, link) {
   for (const s of hub.members(planId)) {
-    if (s.meta.removed) continue;
     try {
       hub.send(s, { type: "teamLink", link });
     } catch {
@@ -121,9 +124,15 @@ export function handleCommand(ctx, ws, msg) {
   if (!ws.meta.opBucket.take()) return reply(ctx, ws, reqId, { ok: false, reason: "failed" });
   if (name === "close") return closePlan(ctx, ws, reqId);
   const planId = ws.meta.roomId;
+  let result;
   try {
-    reply(ctx, ws, reqId, ROTATIONS[name](ctx, ws, planId));
+    result = ROTATIONS[name](ctx, ws, planId);
   } catch {
-    reply(ctx, ws, reqId, { ok: false, reason: "failed" });
+    result = { ok: false, reason: "failed" };
+  }
+  try {
+    reply(ctx, ws, reqId, result);
+  } catch {
+    console.error("command reply failed");
   }
 }

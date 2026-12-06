@@ -27,7 +27,7 @@ const cmd = (/** @type {any} */ c, /** @type {string} */ name, reqId = "r1") => 
 const within = (/** @type {Promise<any>} */ p, ms = 2000) =>
   Promise.race([p, new Promise((_, reject) => setTimeout(() => reject(new Error("socket not closed")), ms).unref())]);
 
-/** Replace a WebSocket prototype method on server-side sockets only, restored in cleanup. @param {"send" | "close"} name @param {(original: Function) => Function} wrap */
+/** Replace a WebSocket prototype method on server-side sockets only, restored in cleanup. @param {"send" | "close" | "terminate"} name @param {(original: Function) => Function} wrap */
 function patchServerSockets(name, wrap) {
   const original = WebSocket.prototype[name];
   const patched = wrap(original);
@@ -143,4 +143,59 @@ test("a failed transaction reports failed and removes nobody", async () => {
   assert.equal(m.ws.readyState, WebSocket.OPEN);
   const again = await joined(wsUrl, { planId: plan.planId, participantToken: m.welcome.participantToken });
   assert.equal(again.welcome.isFacilitator, false);
+});
+
+test("a removed socket whose close is a no-op receives no later updates", async () => {
+  const { wsUrl, plan, server } = await boot();
+  const f = await joined(wsUrl, facHello(plan, "Fay"));
+  const m = await joined(wsUrl, teamHello(plan, "Mia"));
+  patchServerSockets("close", () => () => {});
+  cmd(f, "endSession");
+  assert.equal((await f.next("commandResult")).ok, true);
+  await m.next("ended");
+  assert.equal(server.socketCount(plan.planId), 1);
+  f.ws.send(JSON.stringify({ type: "op", opId: "after", op: { type: "SET_PLAN_TITLE", payload: "Day two" } }));
+  assert.equal((await f.next("op")).opId, "after");
+  await wait(50);
+  assert.equal(m.frames.some((/** @type {any} */ x) => x.type === "op" && x.opId === "after"), false);
+});
+
+test("when both send and terminate throw on one removed socket, the others are still cut and the issuer hears one ok:true", async () => {
+  const { wsUrl, plan } = await boot();
+  const f = await joined(wsUrl, facHello(plan, "Fay"));
+  const m = await joined(wsUrl, teamHello(plan, "Mia"));
+  const n = await joined(wsUrl, teamHello(plan, "Ned"));
+  let sendThrown = false;
+  let terminateThrown = false;
+  patchServerSockets("send", (original) => function (/** @type {any} */ data, /** @type {any[]} */ ...rest) {
+    if (!sendThrown && typeof data === "string" && data.startsWith('{"type":"ended"')) { sendThrown = true; throw new Error("injected"); }
+    return original.call(this, data, ...rest);
+  });
+  patchServerSockets("terminate", (original) => function () {
+    if (!terminateThrown) { terminateThrown = true; throw new Error("injected"); }
+    return original.call(this);
+  });
+  cmd(f, "endSession");
+  assert.equal((await f.next("commandResult")).ok, true);
+  const closedOne = await Promise.race([within(m.closed).then(() => "m"), within(n.closed).then(() => "n")]);
+  assert.ok(closedOne);
+  await wait(50);
+  assert.equal(f.frames.filter((/** @type {any} */ x) => x.type === "commandResult").length, 1);
+  assert.equal(terminateThrown, true);
+});
+
+test("a throwing ok:true reply is not followed by a failed reply", async () => {
+  const { wsUrl, plan } = await boot();
+  const f = await joined(wsUrl, facHello(plan, "Fay"));
+  const m = await joined(wsUrl, teamHello(plan, "Mia"));
+  let thrown = false;
+  patchServerSockets("send", (original) => function (/** @type {any} */ data, /** @type {any[]} */ ...rest) {
+    if (!thrown && typeof data === "string" && data.startsWith('{"type":"commandResult"')) { thrown = true; throw new Error("injected"); }
+    return original.call(this, data, ...rest);
+  });
+  cmd(f, "endSession");
+  await within(m.closed);
+  await wait(100);
+  assert.equal(thrown, true);
+  assert.equal(f.frames.some((/** @type {any} */ x) => x.type === "commandResult"), false);
 });
