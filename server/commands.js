@@ -5,11 +5,11 @@
  * log a command result: it carries links.
  */
 
-import { isFacilitator, rotateTeamSecret, rotateFacilitator } from "./db.js";
+import { isFacilitator, rotateTeamSecret, rotateFacilitator, endSession as endSessionInDb } from "./db.js";
 import { newSecret, hashSecret } from "./secrets.js";
 import { planLink } from "./hello.js";
 
-const NAMES = new Set(["close", "newTeamLink", "newFacilitatorLink"]);
+const NAMES = new Set(["close", "newTeamLink", "newFacilitatorLink", "endSession"]);
 
 /** @param {any} ctx @param {any} ws @param {string} reqId @param {any} result */
 function reply({ hub }, ws, reqId, result) {
@@ -41,6 +41,53 @@ function newFacilitatorLink({ db, hub }, ws, planId) {
   }
   return { ok: true, link: planLink(planId, "f", secret) };
 }
+
+/**
+ * Each removed socket is marked before anything that can throw, so the message
+ * guard shuts it out even if its close fails; one bad socket cannot stop the rest.
+ * @param {any} hub @param {string} planId @param {Set<string>} removed
+ */
+function cutRemoved(hub, planId, removed) {
+  const targets = hub.members(planId).filter((/** @type {any} */ s) => removed.has(s.meta.participantId));
+  for (const s of targets) s.meta.removed = true;
+  for (const s of targets) {
+    try {
+      hub.send(s, { type: "ended" });
+      s.close(1000);
+    } catch {
+      s.terminate();
+    }
+  }
+}
+
+/** Tell each survivor (all Facilitators, by construction) the new link; a failed send stays silent. @param {any} hub @param {string} planId @param {string} link */
+function sendTeamLink(hub, planId, link) {
+  for (const s of hub.members(planId)) {
+    if (s.meta.removed) continue;
+    try {
+      hub.send(s, { type: "teamLink", link });
+    } catch {
+      console.error("endSession: a teamLink send failed");
+    }
+  }
+}
+
+/**
+ * Removes every non-Facilitator. After the commit nothing may report failure:
+ * the sockets are cut first, and only then are the survivors told.
+ * @param {any} ctx @param {any} ws @param {string} planId
+ */
+function endSession({ db, hub }, ws, planId) {
+  const teamSecret = newSecret();
+  const removed = endSessionInDb(db, { planId, participantId: ws.meta.participantId, teamSecret });
+  if (!removed) return { ok: false, reason: "forbidden" };
+  cutRemoved(hub, planId, new Set(removed));
+  const link = planLink(planId, "t", teamSecret);
+  sendTeamLink(hub, planId, link);
+  return { ok: true, link };
+}
+
+const ROTATIONS = /** @type {Record<string, (ctx: any, ws: any, planId: string) => any>} */ ({ newTeamLink, newFacilitatorLink, endSession });
 
 /**
  * The issuer hears ok:true only after the delete, while its socket is still
@@ -75,7 +122,7 @@ export function handleCommand(ctx, ws, msg) {
   if (name === "close") return closePlan(ctx, ws, reqId);
   const planId = ws.meta.roomId;
   try {
-    reply(ctx, ws, reqId, name === "newTeamLink" ? newTeamLink(ctx, ws, planId) : newFacilitatorLink(ctx, ws, planId));
+    reply(ctx, ws, reqId, ROTATIONS[name](ctx, ws, planId));
   } catch {
     reply(ctx, ws, reqId, { ok: false, reason: "failed" });
   }

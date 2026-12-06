@@ -5,6 +5,7 @@
  * commit BEFORE broadcast).
  */
 
+import { WebSocket } from "ws";
 import { applyOp } from "./rooms.js";
 import { handleCommand } from "./commands.js";
 import { createTokenBucket } from "./limits.js";
@@ -76,8 +77,9 @@ function relayCursor(/** @type {any} */ hub, /** @type {any} */ ws, /** @type {a
   hub.broadcast(m.roomId, { type: "cursor", id: m.id, x: msg.x, y: msg.y }, ws);
 }
 
-/** Unknown types, including a repeated hello, are ignored. */
+/** Unknown types, including a repeated hello, are ignored, as is anything from a removed or closing socket. */
 function handleMessage(/** @type {any} */ ctx, /** @type {any} */ ws, /** @type {any} */ room, /** @type {any} */ data) {
+  if (ws.meta.removed || ws.readyState !== WebSocket.OPEN) return;
   let msg;
   try { msg = JSON.parse(data.toString()); } catch { return; }
   if (msg === null || typeof msg !== "object" || Array.isArray(msg)) return;
