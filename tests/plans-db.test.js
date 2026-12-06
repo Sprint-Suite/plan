@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { newSecret, newPlanId, hashSecret, matchesHash } from "../server/secrets.js";
 import {
   openDb, createPlan, loadPlanMeta, loadPlan, commitPlan, addParticipant, deletePlan, deleteIfIdle,
-  isFacilitator, rotateFacilitator, rotateTeamSecret, PlanFullError,
+  isFacilitator, rotateFacilitator, rotateTeamSecret, PlanFullError, endSession, findParticipant,
 } from "../server/db.js";
 import { createInitialState } from "../public/js/store.js";
 
@@ -111,4 +111,50 @@ test("a facilitator of one plan cannot rotate another plan's secrets", () => {
   assert.equal(meta?.teamSecret, "team2");
   assert.equal(meta?.facilitatorHash, hashSecret("fac2"));
   assert.equal(meta?.facilitatorGen, 1);
+});
+
+/** F1 and F2 hold the current generation; D was demoted by F1's rotation; M never was a Facilitator. */
+function endSessionCast() {
+  const db = seeded();
+  const f1 = join(db, "f1", true);
+  const d = join(db, "d", true);
+  rotateFacilitator(db, { planId: "p1", participantId: f1, facilitatorHash: hashSecret("fac2") });
+  const f2 = join(db, "f2", true);
+  const m = join(db, "m");
+  return { db, f1, f2, d, m };
+}
+
+test("endSession deletes every non-Facilitator row, keeps every current Facilitator, and rotates the team secret", () => {
+  const { db, f1, f2, d, m } = endSessionCast();
+  const removed = endSession(db, { planId: "p1", participantId: f1, teamSecret: "new" });
+  assert.deepEqual(new Set(removed), new Set([d, m]));
+  assert.equal(isFacilitator(db, f1, "p1"), true);
+  assert.equal(isFacilitator(db, f2, "p1"), true);
+  assert.equal(findParticipant(db, "p1", hashSecret("m")), null);
+  assert.equal(findParticipant(db, "p1", hashSecret("d")), null);
+  assert.equal(loadPlanMeta(db, "p1")?.teamSecret, "new");
+});
+
+test("endSession by a non-Facilitator returns null and changes nothing", () => {
+  const { db, d, m } = endSessionCast();
+  for (const pid of [m, d]) assert.equal(endSession(db, { planId: "p1", participantId: pid, teamSecret: "new" }), null);
+  assert.equal(/** @type {any} */ (db.prepare("SELECT COUNT(*) AS n FROM participants").get()).n, 4);
+  assert.equal(loadPlanMeta(db, "p1")?.teamSecret, "team");
+});
+
+test("endSession only touches its own plan", () => {
+  const { db, f1 } = endSessionCast();
+  createPlan(db, { id: "p2", teamSecret: "t2", facilitatorHash: hashSecret("x"), doc: doc(), now: 1 });
+  addParticipant(db, { planId: "p2", tokenHash: hashSecret("other"), name: "o", isFacilitator: false, now: 1, max: 10 });
+  endSession(db, { planId: "p1", participantId: f1, teamSecret: "new" });
+  assert.ok(findParticipant(db, "p2", hashSecret("other")));
+  assert.equal(loadPlanMeta(db, "p2")?.teamSecret, "t2");
+  assert.equal(endSession(db, { planId: "p2", participantId: f1, teamSecret: "evil" }), null);
+});
+
+test("endSession leaves the plan document and last_edit_at untouched", () => {
+  const { db, f1 } = endSessionCast();
+  const before = /** @type {any} */ (db.prepare("SELECT plan_json, version, last_edit_at FROM plans WHERE id = 'p1'").get());
+  endSession(db, { planId: "p1", participantId: f1, teamSecret: "new" });
+  assert.deepEqual(db.prepare("SELECT plan_json, version, last_edit_at FROM plans WHERE id = 'p1'").get(), before);
 });
