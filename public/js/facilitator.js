@@ -9,7 +9,7 @@ import { openModal, confirmModal } from "./modal.js";
 import { reportModel, toMarkdown } from "./report.js";
 import { toConfluenceHtml } from "./confluence.js";
 import { exportReport } from "./downloads.js";
-import { planIdFromPath, takeNewPlanSecrets, safeStorage } from "./session.js";
+import { planIdFromPath, takeNewPlanSecrets, safeStorage, clearTokenIf } from "./session.js";
 
 const ROLE_LOST = "You're no longer a Facilitator on this plan.";
 const COPIED = "Copied. Paste it into a Confluence page.";
@@ -19,13 +19,24 @@ const COPIED = "Copied. Paste it into a Confluence page.";
  *   getPlan: () => import("./store.js").PlanState, flash: (text: string) => void, origin: string }} Deps
  */
 
-/** Block the page: the plan is gone. Not dismissable, above every modal. */
-export function showClosed() {
+const ENDED = "The Facilitator has ended this session. Ask them for the new link to rejoin.";
+
+/** Block the page: the plan is gone, or this person was removed. Not dismissable, above every modal. @param {string} [message] */
+export function showClosed(message) {
   const overlay = document.getElementById("closed-overlay");
   if (!overlay) return;
+  const text = document.getElementById("closed-text");
+  if (message && text) text.textContent = message;
   for (const node of Array.from(document.body.children)) if (node !== overlay) node.toggleAttribute("inert", true);
   overlay.hidden = false;
   overlay.querySelector("a")?.focus();
+}
+
+/** This tab was removed by End session: forget its token unless another tab has replaced it. @param {string | undefined} token */
+export function showEnded(token) {
+  const planId = planIdFromPath(location.pathname);
+  if (planId && token) clearTokenIf(safeStorage(() => localStorage), planId, token);
+  showClosed(ENDED);
 }
 
 /** @param {string} label @param {() => void} onClick @param {string} [cls] */
@@ -184,6 +195,13 @@ function menuActions(deps) {
       message: "Anyone else with Facilitator access loses it.",
       confirmLabel: "Create new link",
       onConfirm: () => rotateAndShow(deps, "newFacilitatorLink", { heading: "New Facilitator link", note: "Keep this private." }),
+    }),
+    endSession: () => confirmModal({
+      heading: "End session",
+      message: "Everyone except Facilitators leaves the plan now. The board stays as it is. You'll get a new share link to send when you start again. Anyone with the Facilitator link can still get in: use New Facilitator link first if it has gone further than it should.",
+      confirmLabel: "End session",
+      danger: true,
+      onConfirm: () => rotateAndShow(deps, "endSession", { heading: "Session ended" }),
     }),
     close: () => closeDialog(deps),
   };

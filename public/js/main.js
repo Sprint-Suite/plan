@@ -21,7 +21,7 @@ import {
   setStoryStretch,
 } from "./actions.js";
 import { downloadBoard, exportReport } from "./downloads.js";
-import { wireFacilitator, showClosed } from "./facilitator.js";
+import { wireFacilitator, showClosed, showEnded } from "./facilitator.js";
 import { render } from "./render.js";
 import { toggleCollapsed } from "./backlog.js";
 import { openCardEditor } from "./card-editor.js";
@@ -155,6 +155,8 @@ function flash(/** @type {string} */ text) {
 
 /** @type {ReturnType<typeof wireFacilitator> | null} */
 let facilitatorRef = null;
+/** @type {string | undefined} the token this tab joined with, set once admitted */
+let joinedToken;
 
 /** Show the connection state in the top bar. @param {"live" | "offline"} status @param {string} text */
 function setConnectionStatus(status, text) {
@@ -175,11 +177,13 @@ const session = (await bootPlan({
     setConnectionStatus("offline", "Disconnected");
     showConnectionLost();
   },
-  onClosed: showClosed,
+  onClosed: () => showClosed(),
+  onEnded: () => showEnded(joinedToken),
   onRole: (isFacilitator) => facilitatorRef?.setRole(isFacilitator),
   onTeamLink: (link) => facilitatorRef?.setTeamLink(link),
 })) ?? (await /** @type {Promise<never>} */ (new Promise(() => {})));
 const store = session.store;
+joinedToken = session.token;
 setConnectionStatus("live", "Live");
 
 // render() rebuilds the board and backlog, so dragula is rewired after each paint.

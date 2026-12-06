@@ -160,6 +160,24 @@ export function rotateTeamSecret(db, { planId, participantId, teamSecret }) {
   })();
 }
 
+/**
+ * Removes every participant who is not a current Facilitator and rotates the
+ * team secret, in one transaction. Null when the issuer is not a Facilitator.
+ * @param {Db} db @param {{ planId: string, participantId: string, teamSecret: string }} p
+ * @returns {string[] | null} the removed participant ids
+ */
+export function endSession(db, { planId, participantId, teamSecret }) {
+  return db.transaction(() => {
+    if (!isFacilitator(db, participantId, planId)) return null;
+    const others = `FROM participants WHERE plan_id = ? AND (facilitator_gen IS NULL OR
+      facilitator_gen <> (SELECT facilitator_gen FROM plans WHERE id = ?))`;
+    const ids = /** @type {any[]} */ (db.prepare(`SELECT id ${others}`).all(planId, planId)).map((r) => r.id);
+    db.prepare(`DELETE ${others}`).run(planId, planId);
+    db.prepare("UPDATE plans SET team_secret = ? WHERE id = ?").run(teamSecret, planId);
+    return ids;
+  })();
+}
+
 /** @param {Db} db @param {{ planId: string, participantId: string, facilitatorHash: string }} p */
 export function rotateFacilitator(db, { planId, participantId, facilitatorHash }) {
   return db.transaction(() => {
