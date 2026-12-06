@@ -143,8 +143,9 @@ So once someone has joined, the Facilitator cannot remove them.
 
 ## Constraints
 
-- The JS code-quality standard is wired here (`npm run lint:standards`);
-  thresholds apply.
+- The repo's gates are `npm test` and `npm run typecheck`. The code-quality
+  standard is not wired here, but its thresholds still apply to new code:
+  30-line functions, cyclomatic 10, 4 parameters, 400-line files.
 - The command path must stay fail-closed. Any storage error answers
   `{ ok: false, reason: "failed" }` and removes nobody, because the
   transaction rolls back.
