@@ -8,7 +8,7 @@
  * store changes only when the server broadcasts the applied op back.
  *
  * The socket opens with a hello; nothing else is sent until the server's
- * welcome. After a refusal, a `closed` frame or a dropped connection the store
+ * welcome. After a refusal, a `closed` or `ended` frame, or a dropped connection, the store
  * is inert and sends nothing more.
  *
  * @typedef {{
@@ -25,6 +25,7 @@
  *   onWelcome: (msg: { participantId: string, isFacilitator: boolean, participantToken?: string, teamLink?: string }) => void,
  *   onRefused: (reason: string) => void,
  *   onClosed: () => void,
+ *   onEnded: () => void,
  *   onRole: (isFacilitator: boolean) => void,
  *   onTeamLink: (link: string) => void,
  *   onCommandResult: (msg: any) => void,
@@ -46,7 +47,7 @@ const STORY_FIELDS = ["title", "summary", "points", "epicId"];
 function withDefaults(given) {
   /** @type {any} */
   const cb = {};
-  for (const k of ["onWelcome", "onRefused", "onClosed", "onRole", "onTeamLink", "onCommandResult", "onNack", "onPresence", "onCursor", "onDisconnect"]) {
+  for (const k of ["onWelcome", "onRefused", "onClosed", "onEnded", "onRole", "onTeamLink", "onCommandResult", "onNack", "onPresence", "onCursor", "onDisconnect"]) {
     cb[k] = /** @type {any} */ (given)[k] ?? noop;
   }
   return cb;
@@ -83,6 +84,7 @@ function messageHandlers(s, cb) {
     welcome: (msg) => { s.live = !s.ended; cb.onWelcome(msg); },
     refused: (msg) => { end(); cb.onRefused(msg.reason); },
     closed: () => { end(); s.closed = true; cb.onClosed(); },
+    ended: () => { end(); cb.onEnded(); },
     state: (msg) => { s.state = msg.doc; s.version = msg.version; s.notify(); },
     op: (msg) => { s.state = reduce(s.state, msg.op); s.version = msg.version; s.notify(); },
     nack: (msg) => cb.onNack(msg.reason),

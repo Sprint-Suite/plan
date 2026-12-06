@@ -247,3 +247,18 @@ test("a pending command fails when the connection drops", async () => {
   assert.deepEqual(await pending, { ok: false, reason: "failed" });
   assert.deepEqual(await store.command("close"), { ok: false, reason: "failed" });
 });
+
+test("an 'ended' frame ends the session, fails pending commands, calls onEnded not onClosed, and the following close does not call onDisconnect", async () => {
+  const calls = /** @type {string[]} */ ([]);
+  const { t, store } = joined({
+    onEnded: () => calls.push("ended"), onClosed: () => calls.push("closed"), onDisconnect: () => calls.push("disconnect"),
+  });
+  const pending = store.command("newTeamLink");
+  t.receive({ type: "ended" });
+  t.drop();
+  assert.deepEqual(await pending, { ok: false, reason: "failed" });
+  assert.deepEqual(calls, ["ended"]);
+  assert.equal(store.isClosed(), false);
+  store.dispatch(addStory("S9"));
+  assert.equal(t.sent.filter((f) => f.type === "op").length, 0);
+});
