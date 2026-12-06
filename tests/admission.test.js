@@ -30,7 +30,8 @@ test("a refused token + stale Facilitator secret retries with the token alone an
   const local = memoryStorage({ [`sprintplan:pt:${PLAN}`]: TOKEN });
   const { sent, connect } = scripted([{ reason: "not_found" }, WELCOME]);
   const out = await admitToPlan({ planId: PLAN, frag: { facilitatorSecret: F }, local, connect, promptName });
-  assert.equal(out, WELCOME);
+  assert.equal(out.welcome, WELCOME.welcome);
+  assert.equal(out.token, TOKEN);
   assert.deepEqual(sent, [
     { type: "hello", planId: PLAN, participantToken: TOKEN, facilitatorSecret: F },
     { type: "hello", planId: PLAN, participantToken: TOKEN },
@@ -71,9 +72,35 @@ test("a busy or lost token join keeps the token", async () => {
 
 test("no token and no secret is not_found without a hello; blocked storage still joins by link", async () => {
   const { sent, connect } = scripted([WELCOME]);
-  assert.deepEqual(await admitToPlan({ planId: PLAN, frag: {}, local: null, connect, promptName }), { reason: "not_found" });
+  assert.deepEqual(await admitToPlan({ planId: PLAN, frag: {}, local: null, connect, promptName }), { reason: "not_found", hadToken: false });
   assert.equal(sent.length, 0);
   const out = await admitToPlan({ planId: PLAN, frag: { facilitatorSecret: F }, local: null, connect, promptName });
   assert.equal(out.welcome, WELCOME.welcome);
   assert.deepEqual(sent, [{ type: "hello", planId: PLAN, name: "Prompted", facilitatorSecret: F }]);
+});
+
+test("a refused token is cleared only if it is still the stored one", async () => {
+  const NEWER = "n".repeat(43);
+  const local = memoryStorage({ [`sprintplan:pt:${PLAN}`]: TOKEN });
+  const connect = async () => { local.m.set(`sprintplan:pt:${PLAN}`, NEWER); return { reason: "not_found" }; };
+  await admitToPlan({ planId: PLAN, frag: {}, local, connect, promptName });
+  assert.equal(local.m.get(`sprintplan:pt:${PLAN}`), NEWER);
+});
+
+test("hadToken is true when a stored token was refused and no link was present, false with no token", async () => {
+  const withToken = await admitToPlan({ planId: PLAN, frag: {}, local: memoryStorage({ [`sprintplan:pt:${PLAN}`]: TOKEN }),
+    connect: scripted([{ reason: "not_found" }]).connect, promptName });
+  assert.deepEqual([withToken.reason, withToken.hadToken], ["not_found", true]);
+  const without = await admitToPlan({ planId: PLAN, frag: {}, local: memoryStorage(), connect: scripted([]).connect, promptName });
+  assert.deepEqual([without.reason, without.hadToken], ["not_found", false]);
+});
+
+test("token is the stored token on a token join and welcome.participantToken on a fresh join", async () => {
+  const byToken = await admitToPlan({ planId: PLAN, frag: {}, local: memoryStorage({ [`sprintplan:pt:${PLAN}`]: TOKEN }),
+    connect: scripted([WELCOME]).connect, promptName });
+  assert.equal(byToken.token, TOKEN);
+  const NEW = "w".repeat(43);
+  const fresh = await admitToPlan({ planId: PLAN, frag: { teamSecret: T }, local: memoryStorage(),
+    connect: scripted([{ welcome: { isFacilitator: false, participantToken: NEW }, store: {} }]).connect, promptName });
+  assert.equal(fresh.token, NEW);
 });

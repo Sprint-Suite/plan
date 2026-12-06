@@ -14,6 +14,7 @@ import {
 } from "./session.js";
 
 const NOT_FOUND = "This plan doesn't exist or has been closed.";
+const TOKEN_REFUSED = "This plan has been closed, or the Facilitator ended your session. Ask them for a new link.";
 /** @type {Record<string, string>} */
 const REFUSALS = {
   full: "This plan has reached its participant limit.",
@@ -55,9 +56,14 @@ function remember(local, planId, { welcome, name }) {
   if (name) saveName(local, name);
 }
 
+/** A refused stored token may mean the Facilitator ended the session; nothing else can tell. @param {import("./admission.js").Outcome} result */
+function refusalText({ reason, hadToken }) {
+  return reason === "not_found" && hadToken ? TOKEN_REFUSED : REFUSALS[reason ?? ""];
+}
+
 /**
  * @param {BoardHandlers} handlers
- * @returns {Promise<{ store: RoomStore, isFacilitator: boolean, teamLink?: string } | null>}
+ * @returns {Promise<{ store: RoomStore, isFacilitator: boolean, teamLink?: string, token?: string } | null>}
  */
 export async function bootPlan(handlers) {
   const raw = readAndStripFragment(location, history);
@@ -72,9 +78,9 @@ export async function bootPlan(handlers) {
   const result = await admitToPlan({ planId, frag, local, connect: (hello) => connect(hello, handlers), promptName: () => promptForName() });
   if (result.reason === "not_found" || result.welcome) clearPendingSecrets(tab, planId);
   if (!result.welcome || !result.store) {
-    if (result.reason !== "lost") showNotFound(REFUSALS[result.reason ?? ""]);
+    if (result.reason !== "lost") showNotFound(refusalText(result));
     return null;
   }
   remember(local, planId, result);
-  return { store: result.store, isFacilitator: result.welcome.isFacilitator, teamLink: result.welcome.teamLink };
+  return { store: result.store, isFacilitator: result.welcome.isFacilitator, teamLink: result.welcome.teamLink, token: result.token };
 }

@@ -98,8 +98,10 @@ function quietly(fn) {
 export const loadToken = (store, planId) => read(store, TOKEN_PREFIX + planId);
 /** @param {KeyStore | null} store @param {string} planId @param {string} token */
 export const saveToken = (store, planId, token) => quietly(() => store?.setItem(TOKEN_PREFIX + planId, token));
-/** @param {KeyStore | null} store @param {string} planId */
-export const clearToken = (store, planId) => quietly(() => store?.removeItem(TOKEN_PREFIX + planId));
+/** Clears only if `token` is still the stored one: another tab may have saved a newer token. @param {KeyStore | null} store @param {string} planId @param {string} token */
+export const clearTokenIf = (store, planId, token) => {
+  if (loadToken(store, planId) === token) quietly(() => store?.removeItem(TOKEN_PREFIX + planId));
+};
 /** @param {KeyStore | null} store */
 export const loadName = (store) => read(store, NAME_KEY);
 /** @param {KeyStore | null} store @param {string} name */

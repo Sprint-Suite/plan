@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 
 import {
   planIdFromPath, readAndStripFragment, buildHello,
-  loadToken, saveToken, clearToken, loadName, saveName, takeNewPlanSecrets,
+  loadToken, saveToken, clearTokenIf, loadName, saveName, takeNewPlanSecrets,
   safeStorage, pendingSecrets, clearPendingSecrets,
 } from "../public/js/session.js";
 
@@ -57,7 +57,7 @@ test("token round-trips per plan", () => {
   saveToken(store, PLAN, T);
   assert.equal(loadToken(store, PLAN), T);
   assert.equal(loadToken(store, "other-plan-id-aaaaaaaa"), null);
-  clearToken(store, PLAN);
+  clearTokenIf(store, PLAN, T);
   assert.equal(loadToken(store, PLAN), null);
   saveName(store, "Ann");
   assert.equal(loadName(store), "Ann");
@@ -99,7 +99,7 @@ test("every storage helper is a no-op on null or throwing storage", () => {
     assert.equal(loadName(store), null);
     saveToken(store, PLAN, T);
     saveName(store, "Ann");
-    clearToken(store, PLAN);
+    clearTokenIf(store, PLAN, T);
     clearPendingSecrets(store, PLAN);
     assert.deepEqual(pendingSecrets(store, PLAN, {}), {});
     assert.deepEqual(pendingSecrets(store, PLAN, { facilitatorSecret: F }), { facilitatorSecret: F });
@@ -125,4 +125,14 @@ test("a malformed kept copy is ignored", () => {
   assert.deepEqual(pendingSecrets(tab, PLAN, {}), {});
   tab.setItem(`sprintplan:pending:${PLAN}`, "{nope");
   assert.deepEqual(pendingSecrets(tab, PLAN, {}), {});
+});
+
+test("clearTokenIf removes a matching token and keeps a different one", () => {
+  const store = memoryStorage();
+  saveToken(store, PLAN, T);
+  clearTokenIf(store, PLAN, "x".repeat(43));
+  assert.equal(loadToken(store, PLAN), T);
+  clearTokenIf(store, PLAN, T);
+  assert.equal(loadToken(store, PLAN), null);
+  clearTokenIf(null, PLAN, T);
 });

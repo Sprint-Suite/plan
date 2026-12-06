@@ -3,13 +3,16 @@
  * Which hellos a page load sends, with the socket and the name prompt passed
  * in. At most three, in order: the stored token (with a Facilitator secret
  * from the link, to promote), the token alone, then the link's secret as a
- * new participant. A token is forgotten only when the server refuses it alone.
+ * new participant. A token is forgotten only when the server refuses it alone,
+ * and only if no other tab has replaced it meanwhile.
  */
 
-import { buildHello, loadToken, clearToken, loadName } from "./session.js";
+import { buildHello, loadToken, clearTokenIf, loadName } from "./session.js";
 
 /**
- * @typedef {{ welcome?: any, reason?: string, store?: any, name?: string | null }} Outcome
+ * `hadToken`: a token was stored when the join began. `token`: the token this
+ * tab is admitted with.
+ * @typedef {{ welcome?: any, reason?: string, store?: any, name?: string | null, hadToken?: boolean, token?: string }} Outcome
  * @typedef {(hello: object) => Promise<Outcome>} Connect
  */
 
@@ -20,22 +23,30 @@ async function joinWithToken(connect, planId, token, frag) {
   return connect(buildHello({ planId, token, frag: {}, name: null }));
 }
 
+/** @param {{ planId: string, frag: import("./session.js").Fragment, local: import("./session.js").KeyStore | null, connect: Connect, promptName: () => Promise<string> }} p @returns {Promise<Outcome>} */
+async function joinFresh({ planId, frag, local, connect, promptName }) {
+  const name = loadName(local) ?? await promptName();
+  const outcome = await connect(buildHello({ planId, token: null, frag, name }));
+  return { ...outcome, name, token: outcome.welcome?.participantToken };
+}
+
 /**
  * @param {{ planId: string, frag: import("./session.js").Fragment, local: import("./session.js").KeyStore | null,
  *   connect: Connect, promptName: () => Promise<string> }} p
  * @returns {Promise<Outcome>}
  */
-export async function admitToPlan({ planId, frag, local, connect, promptName }) {
+export async function admitToPlan(p) {
+  const { planId, frag, local, connect } = p;
   const token = loadToken(local, planId);
+  const hadToken = Boolean(token);
   const hasSecret = Boolean(frag.teamSecret || frag.facilitatorSecret);
   if (token) {
     const outcome = await joinWithToken(connect, planId, token, frag);
-    if (outcome.reason !== "not_found") return outcome;
-    clearToken(local, planId);
-    if (!hasSecret) return outcome;
+    if (outcome.reason !== "not_found") return { ...outcome, hadToken, token };
+    clearTokenIf(local, planId, token);
+    if (!hasSecret) return { ...outcome, hadToken };
   } else if (!hasSecret) {
-    return { reason: "not_found" };
+    return { reason: "not_found", hadToken };
   }
-  const name = loadName(local) ?? await promptName();
-  return { ...(await connect(buildHello({ planId, token: null, frag, name }))), name };
+  return { ...(await joinFresh(p)), hadToken };
 }
