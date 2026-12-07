@@ -1,5 +1,11 @@
 // @ts-check
-/** Reads a parsed Jira Cloud CSV (rows from parseCsv) into classified tickets. */
+/** Reads a parsed Jira Cloud CSV into tickets, and maps those tickets onto a Sprintplan plan. */
+
+import { parseCsv } from "./csv.js";
+import { createInitialState } from "./store.js";
+import { newId } from "./ids.js";
+import { PALETTE } from "./epic-palette.js";
+import { validatePlan } from "./plan-io.js";
 
 const NOT_JIRA = "this isn't a Jira CSV export";
 const REQUIRED = ["Summary", "Issue key", "Issue id", "Issue Type"];
@@ -105,4 +111,162 @@ export function readJiraTable(rows) {
     }
   }
   return { ok: true, table: { tickets, missing: missingOptional(map), skipped } };
+}
+
+const EMPTY_IMPORT = "that Jira export has no tickets to import";
+
+/**
+ * Splits non-epic rows into stories and skipped rows (rules 1-4).
+ * @param {Ticket[]} tickets
+ */
+function classify(tickets) {
+  const byId = new Map(tickets.map((t) => [t.id, t]));
+  const epicRows = tickets.filter((t) => t.type === "Epic");
+  const aboveIds = new Set();
+  for (const e of epicRows) {
+    const parent = byId.get(e.parentId);
+    if (parent && parent.type !== "Epic") aboveIds.add(parent.id);
+  }
+  const skipped = { subtasks: 0, done: 0, aboveEpic: 0 };
+  /** @type {Ticket[]} */
+  const stories = [];
+  for (const t of tickets.filter((x) => x.type !== "Epic")) {
+    if (aboveIds.has(t.id)) skipped.aboveEpic++;
+    else if (/sub-?task/i.test(t.type)) skipped.subtasks++;
+    else if (t.done) skipped.done++;
+    else stories.push(t);
+  }
+  return { byId, epicRows, stories, skipped };
+}
+
+/**
+ * Links each story to a proven in-file epic and creates the epics (rules 5-6).
+ * @param {ReturnType<typeof classify>} c
+ */
+function resolveEpics({ byId, epicRows, stories, skipped }) {
+  const noEpic = { parentNotInExport: 0, parentNotEpic: 0 };
+  /** @type {Map<string, string>} story key -> epic row id */
+  const link = new Map();
+  for (const s of stories) {
+    const parent = byId.get(s.parentId);
+    if (!s.parentId) continue;
+    if (!parent) noEpic.parentNotInExport++;
+    else if (parent.type !== "Epic") noEpic.parentNotEpic++;
+    else link.set(s.key, parent.id);
+  }
+  const linked = new Set(link.values());
+  const kept = epicRows.filter((e) => !e.done || linked.has(e.id));
+  skipped.done += epicRows.length - kept.length;
+  /** @type {Map<string, any>} epic row id -> epic */
+  const epics = new Map();
+  kept.forEach((e, i) => {
+    const id = newId("epic");
+    epics.set(e.id, { id, title: e.summary, colourKey: PALETTE[i % PALETTE.length] });
+  });
+  return { epics, link, noEpic };
+}
+
+/**
+ * First of the raw point cells that is a finite number above zero, rounded up (rule 7).
+ * @param {string[]} cells
+ */
+function toPoints(cells) {
+  for (const cell of cells) {
+    const n = Number(cell.trim());
+    if (cell.trim() !== "" && Number.isFinite(n) && n > 0) {
+      return { points: Math.ceil(n), rounded: !Number.isInteger(n), defaulted: false };
+    }
+  }
+  return { points: 1, rounded: false, defaulted: true };
+}
+
+/**
+ * Stories by rank (plain string order), empty ranks last, then file order (rule 8).
+ * @param {Ticket[]} stories
+ */
+function orderBacklog(stories) {
+  const byRank = (/** @type {Ticket} */ a, /** @type {Ticket} */ b) => {
+    if (a.rank !== b.rank) {
+      if (a.rank === "") return 1;
+      if (b.rank === "") return -1;
+      return a.rank < b.rank ? -1 : 1;
+    }
+    return a.order - b.order;
+  };
+  return [...stories].sort(byRank);
+}
+
+/**
+ * Blocks links as distinct blocker>blocked story pairs; unusable pairs are counted (rule 9).
+ * @param {Ticket[]} tickets
+ * @param {Map<string, string>} storyIdByKey
+ */
+function buildDeps(tickets, storyIdByKey) {
+  /** @type {Map<string, string[]>} */
+  const pairs = new Map();
+  for (const t of tickets) {
+    for (const y of t.blocksOut) pairs.set(`${t.key}>${y}`, [t.key, y]);
+    for (const x of t.blocksIn) pairs.set(`${x}>${t.key}`, [x, t.key]);
+  }
+  const deps = [];
+  let linksDropped = 0;
+  for (const [blocker, blocked] of pairs.values()) {
+    const a = storyIdByKey.get(blocker);
+    const b = storyIdByKey.get(blocked);
+    if (a && b && a !== b) deps.push({ id: newId("dep"), blockerId: a, blockedId: b });
+    else linksDropped++;
+  }
+  return { deps, linksDropped };
+}
+
+/**
+ * Builds the plan, ordered backlog and point counts from the classified stories.
+ * @param {string} startDate
+ * @param {ReturnType<typeof classify>} c
+ * @param {ReturnType<typeof resolveEpics>} r
+ */
+function buildPlan(startDate, c, r) {
+  const plan = createInitialState(startDate);
+  const points = { defaulted: 0, rounded: 0 };
+  /** @type {Map<string, string>} */
+  const storyIdByKey = new Map();
+  for (const t of orderBacklog(c.stories)) {
+    const p = toPoints(t.points);
+    points.defaulted += p.defaulted ? 1 : 0;
+    points.rounded += p.rounded ? 1 : 0;
+    const id = newId("story");
+    const epicRowId = r.link.get(t.key);
+    const epicId = epicRowId ? r.epics.get(epicRowId).id : null;
+    plan.stories[id] = { id, title: `${t.key} ${t.summary}`, summary: "", points: p.points, epicId };
+    plan.backlog.push(id);
+    storyIdByKey.set(t.key, id);
+  }
+  for (const e of r.epics.values()) plan.epics[e.id] = e;
+  return { plan, points, storyIdByKey };
+}
+
+/**
+ * Parses a Jira Cloud CSV export and maps it to a validated plan plus an import report.
+ * @param {string} text
+ * @param {string} startDate
+ */
+export function planFromJiraCsv(text, startDate) {
+  const parsed = parseCsv(text);
+  if (!parsed.ok) return parsed;
+  const read = readJiraTable(parsed.rows);
+  if (!read.ok) return read;
+  const { tickets, missing, skipped: unread } = read.table;
+  const c = classify(tickets);
+  const r = resolveEpics(c);
+  if (c.stories.length === 0 && r.epics.size === 0) return { ok: false, reason: EMPTY_IMPORT };
+  const { plan, points, storyIdByKey } = buildPlan(startDate, c, r);
+  const { deps, linksDropped } = buildDeps(tickets, storyIdByKey);
+  plan.deps = deps;
+  const checked = validatePlan(plan);
+  if (!checked.ok) return checked;
+  const report = {
+    epics: r.epics.size, stories: c.stories.length, deps: deps.length, missing,
+    skipped: { ...c.skipped, ...unread }, noEpic: r.noEpic, points, linksDropped,
+  };
+  return { ok: true, plan, report };
 }
