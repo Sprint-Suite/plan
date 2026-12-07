@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { parseCsv } from "../public/js/csv.js";
 import { readFileSync } from "node:fs";
-import { readJiraTable, planFromJiraCsv } from "../public/js/jira-csv.js";
+import { readJiraTable, planFromJiraCsv, cleanTitle } from "../public/js/jira-csv.js";
 import { validatePlan } from "../public/js/plan-io.js";
 
 const REQUIRED = ["Summary", "Issue key", "Issue id", "Issue Type"];
@@ -243,4 +243,43 @@ test("rank order", () => {
 test("empty import", () => {
   const r = planFromJiraCsv(csvOf(FULL, [t("S-1", "1", "Sub-task")]), "2026-12-14");
   assert.deepEqual(r, { ok: false, reason: "that Jira export has no tickets to import" });
+});
+
+test("cleanTitle strips hidden characters", () => {
+  assert.deepEqual(cleanTitle("a​b‮c\u0007"), { text: "abc", cleaned: true, shortened: false });
+});
+
+test("cleanTitle whitespace", () => {
+  assert.deepEqual(cleanTitle("  a\n\tb  "), { text: "a b", cleaned: false, shortened: false });
+});
+
+test("cleanTitle caps at 200 code points", () => {
+  const r = cleanTitle("😀".repeat(250));
+  assert.equal(Array.from(r.text).length, 200);
+  assert.ok(r.text.endsWith("…"));
+  assert.equal(r.shortened, true);
+});
+
+test("import counts cleaned and shortened", () => {
+  const csv = csvOf(REQUIRED, [
+    ["zero​width", "K-1", "1", "Story"],
+    ["x".repeat(300), "K-2", "2", "Story"],
+  ]);
+  const r = planFromJiraCsv(csv, "2026-01-05");
+  assert.equal(r.ok, true);
+  if (!r.ok) return;
+  assert.deepEqual(r.report.text, { cleaned: 1, shortened: 1 });
+  for (const s of Object.values(r.plan.stories)) assert.ok(Array.from(s.title).length <= 200);
+});
+
+test("invisible-only summary is incomplete", () => {
+  const table = tableOf(REQUIRED, [["​​", "K-1", "1", "Story"], ["ok", "K-2", "2", "Story"]]);
+  assert.equal(table.skipped.incomplete, 1);
+  assert.equal(table.tickets.length, 1);
+});
+
+test("a title cut only by its key prefix is counted once", () => {
+  const csv = csvOf(REQUIRED, [["x".repeat(199), "K-1", "1", "Story"]]);
+  const r = planFromJiraCsv(csv, "2026-01-05");
+  assert.equal(r.ok && r.report.text.shortened, 1);
 });

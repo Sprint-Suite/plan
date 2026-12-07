@@ -8,16 +8,40 @@ import { PALETTE } from "./epic-palette.js";
 import { validatePlan } from "./plan-io.js";
 
 const NOT_JIRA = "this isn't a Jira CSV export";
+const TITLE_MAX = 200;
+// C0/C1 controls, zero-width and direction-override characters (spec "Cleaning imported text").
+const HIDDEN = /[\u0000-\u001F\u007F-\u009F\u200B-\u200F\u202A-\u202E\u2060\u2066-\u2069\u061C\uFEFF]/g;
 const REQUIRED = ["Summary", "Issue key", "Issue id", "Issue Type"];
 
 /**
  * @typedef {{
  *   key: string, id: string, type: string, summary: string, parentId: string,
- *   done: boolean, points: string[], rank: string,
+ *   cleaned: boolean, shortened: boolean, done: boolean, points: string[], rank: string,
  *   blocksOut: string[], blocksIn: string[], order: number
  * }} Ticket
  * @typedef {{ tickets: Ticket[], missing: string[], skipped: { incomplete: number, duplicates: number } }} JiraTable
  */
+
+/**
+ * Cuts text over TITLE_MAX code points to TITLE_MAX - 1 plus an ellipsis.
+ * @param {string} text
+ */
+function capTitle(text) {
+  const chars = Array.from(text);
+  if (chars.length <= TITLE_MAX) return { text, shortened: false };
+  return { text: chars.slice(0, TITLE_MAX - 1).join("") + "\u2026", shortened: true };
+}
+
+/**
+ * Removes hidden characters, normalises whitespace and caps the length of imported text.
+ * @param {string} raw
+ */
+export function cleanTitle(raw) {
+  const spaced = raw.replace(/[\r\n\t]/g, " ");
+  const visible = spaced.replace(HIDDEN, "");
+  const capped = capTitle(visible.replace(/\s+/g, " ").trim());
+  return { text: capped.text, cleaned: visible !== spaced, shortened: capped.shortened };
+}
 
 /** Header name -> every column index carrying it (Jira repeats headers). @param {string[]} header */
 function indexHeader(header) {
@@ -68,22 +92,27 @@ function missingOptional(map) {
 /** @param {Map<string, number[]>} map */
 function columnReader(map) {
   const one = (/** @type {string} */ name) => map.get(name) ?? [];
-  return (/** @type {string[]} */ row, /** @type {number} */ order) => ({
-    key: firstCell(row, one("Issue key")),
-    id: firstCell(row, one("Issue id")),
-    type: firstCell(row, one("Issue Type")),
-    summary: firstCell(row, one("Summary")),
-    parentId: firstCell(row, one("Parent")),
-    done: firstCell(row, one("Status category")) === "Done",
-    points: [
-      firstCell(row, fieldCols(map, "Story Points")),
-      firstCell(row, fieldCols(map, "Story point estimate")),
-    ],
-    rank: firstCell(row, fieldCols(map, "Rank")),
-    blocksOut: allCells(row, one("Outward issue link (Blocks)")),
-    blocksIn: allCells(row, one("Inward issue link (Blocks)")),
-    order,
-  });
+  return (/** @type {string[]} */ row, /** @type {number} */ order) => {
+    const title = cleanTitle(firstCell(row, one("Summary")));
+    return {
+      key: firstCell(row, one("Issue key")),
+      id: firstCell(row, one("Issue id")),
+      type: firstCell(row, one("Issue Type")),
+      summary: title.text,
+      cleaned: title.cleaned,
+      shortened: title.shortened,
+      parentId: firstCell(row, one("Parent")),
+      done: firstCell(row, one("Status category")) === "Done",
+      points: [
+        firstCell(row, fieldCols(map, "Story Points")),
+        firstCell(row, fieldCols(map, "Story point estimate")),
+      ],
+      rank: firstCell(row, fieldCols(map, "Rank")),
+      blocksOut: allCells(row, one("Outward issue link (Blocks)")),
+      blocksIn: allCells(row, one("Inward issue link (Blocks)")),
+      order,
+    };
+  };
 }
 
 /**
@@ -139,6 +168,14 @@ function classify(tickets) {
   return { byId, epicRows, stories, skipped };
 }
 
+/** Counts titles that lost hidden characters or were shortened. @param {Ticket[]} used */
+function countText(used) {
+  return {
+    cleaned: used.filter((t) => t.cleaned).length,
+    shortened: used.filter((t) => t.shortened).length,
+  };
+}
+
 /**
  * Links each story to a proven in-file epic and creates the epics (rules 5-6).
  * @param {ReturnType<typeof classify>} c
@@ -163,7 +200,8 @@ function resolveEpics({ byId, epicRows, stories, skipped }) {
     const id = newId("epic");
     epics.set(e.id, { id, title: e.summary, colourKey: PALETTE[i % PALETTE.length] });
   });
-  return { epics, link, noEpic };
+  const text = countText(kept);
+  return { epics, link, noEpic, text };
 }
 
 /**
@@ -228,6 +266,7 @@ function buildDeps(tickets, storyIdByKey) {
 function buildPlan(startDate, c, r) {
   const plan = createInitialState(startDate);
   const points = { defaulted: 0, rounded: 0 };
+  const text = countText(c.stories);
   /** @type {Map<string, string>} */
   const storyIdByKey = new Map();
   for (const t of orderBacklog(c.stories)) {
@@ -237,12 +276,14 @@ function buildPlan(startDate, c, r) {
     const id = newId("story");
     const epicRowId = r.link.get(t.key);
     const epicId = epicRowId ? r.epics.get(epicRowId).id : null;
-    plan.stories[id] = { id, title: `${t.key} ${t.summary}`, summary: "", points: p.points, epicId };
+    const title = capTitle(`${t.key} ${t.summary}`);
+    if (title.shortened && !t.shortened) text.shortened++;
+    plan.stories[id] = { id, title: title.text, summary: "", points: p.points, epicId };
     plan.backlog.push(id);
     storyIdByKey.set(t.key, id);
   }
   for (const e of r.epics.values()) plan.epics[e.id] = e;
-  return { plan, points, storyIdByKey };
+  return { plan, points, storyIdByKey, text };
 }
 
 /**
@@ -259,7 +300,7 @@ export function planFromJiraCsv(text, startDate) {
   const c = classify(tickets);
   const r = resolveEpics(c);
   if (c.stories.length === 0 && r.epics.size === 0) return { ok: false, reason: EMPTY_IMPORT };
-  const { plan, points, storyIdByKey } = buildPlan(startDate, c, r);
+  const { plan, points, storyIdByKey, text: storyText } = buildPlan(startDate, c, r);
   const { deps, linksDropped } = buildDeps(tickets, storyIdByKey);
   plan.deps = deps;
   const checked = validatePlan(plan);
@@ -267,6 +308,10 @@ export function planFromJiraCsv(text, startDate) {
   const report = {
     epics: r.epics.size, stories: c.stories.length, deps: deps.length, missing,
     skipped: { ...c.skipped, ...unread }, noEpic: r.noEpic, points, linksDropped,
+    text: {
+      cleaned: r.text.cleaned + storyText.cleaned,
+      shortened: r.text.shortened + storyText.shortened,
+    },
   };
-  return { ok: true, plan, report };
+  return { ok: /** @type {const} */ (true), plan, report };
 }

@@ -11,6 +11,7 @@ const NONE = {
   points: { defaulted: 0, rounded: 0 },
   linksDropped: 0,
   missing: [],
+  text: { cleaned: 0, shortened: 0 },
 };
 
 test("summarises the PI filter fixture", () => {
@@ -33,12 +34,14 @@ test("every item reads in order, singular and plural", () => {
     skipped: { subtasks: 1, done: 1, incomplete: 1, duplicates: 1, aboveEpic: 1 },
     noEpic: { parentNotInExport: 1, parentNotEpic: 1 },
     points: { defaulted: 1, rounded: 1 },
+    text: { cleaned: 1, shortened: 1 },
     linksDropped: 1,
     missing: ["Parent", "Status category", "points", "Rank"],
   });
   assert.equal(one[1], [
     "Skipped 1 sub-task", "Skipped 1 done", "Skipped 1 incomplete row", "Skipped 1 duplicate",
     "Skipped 1 ticket above epic level", "1 story had no points, set to 1", "1 point value rounded up",
+    "1 title had hidden characters removed", "1 title shortened to 200 characters",
     "1 link to tickets outside the import dropped",
     "1 story's parent wasn't in the export, so no epic. Include epics in the filter",
     "1 story under a parent that isn't an epic",
@@ -47,4 +50,9 @@ test("every item reads in order, singular and plural", () => {
   ].join(" · "));
   const many = summaryLines({ ...NONE, epics: 2, stories: 2, deps: 2, points: { defaulted: 2, rounded: 2 }, noEpic: { parentNotInExport: 2, parentNotEpic: 2 }, linksDropped: 2, skipped: { ...NONE.skipped, aboveEpic: 2, incomplete: 2, duplicates: 2 } });
   assert.match(many[1], /Skipped 2 incomplete rows · Skipped 2 duplicates · Skipped 2 tickets above epic level · 2 stories had no points, set to 1 · 2 point values rounded up · 2 links to .* · 2 stories' parent wasn't .* · 2 stories under a parent/);
+});
+
+test("summaryLines reports cleaned and shortened titles", () => {
+  const lines = summaryLines({ ...NONE, epics: 0, stories: 0, deps: 0, text: { cleaned: 1, shortened: 1 } });
+  assert.equal(lines[1], "1 title had hidden characters removed · 1 title shortened to 200 characters");
 });

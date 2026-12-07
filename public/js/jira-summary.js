@@ -9,6 +9,7 @@
  * @property {{ parentNotInExport: number, parentNotEpic: number }} noEpic
  * @property {{ defaulted: number, rounded: number }} points
  * @property {number} linksDropped
+ * @property {{ cleaned: number, shortened: number }} text
  */
 
 /** @param {number} n @param {string} one @param {string} many */
@@ -33,6 +34,8 @@ function countedItems(r) {
     [r.skipped.aboveEpic, `Skipped ${noun(r.skipped.aboveEpic, "ticket", "tickets")} above epic level`],
     [r.points.defaulted, `${noun(r.points.defaulted, "story had", "stories had")} no points, set to 1`],
     [r.points.rounded, `${noun(r.points.rounded, "point value", "point values")} rounded up`],
+    [r.text.cleaned, `${noun(r.text.cleaned, "title", "titles")} had hidden characters removed`],
+    [r.text.shortened, `${noun(r.text.shortened, "title", "titles")} shortened to 200 characters`],
     [r.linksDropped, `${noun(r.linksDropped, "link", "links")} to tickets outside the import dropped`],
     [parent, `${parent} ${parent === 1 ? "story's" : "stories'"} parent wasn't in the export, so no epic. Include epics in the filter`],
     [r.noEpic.parentNotEpic, `${noun(r.noEpic.parentNotEpic, "story", "stories")} under a parent that isn't an epic`],
