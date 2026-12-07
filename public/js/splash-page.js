@@ -3,7 +3,8 @@
 
 import { mountTurnstile } from "./turnstile-widget.js";
 import { safeStorage, readItem } from "./session.js";
-import { SAVED_BOARD_KEY, savedBoardFromStorage, savedBoardFromFile, createErrorMessage, enterPlanUrl, fileZoneLabel } from "./splash.js";
+import { SAVED_BOARD_KEY, savedBoardFromStorage, readBoardFile, createBoardFileReader, createErrorMessage, enterPlanUrl, fileZoneLabel } from "./splash.js";
+import { nextMonday } from "./date.js";
 
 const VERIFY_COPY = "Verification couldn't load. Check any content blocker for challenges.cloudflare.com, then reload.";
 
@@ -18,6 +19,11 @@ const button = /** @type {HTMLButtonElement} */ ($("create-plan-button"));
 const errorEl = $("create-error");
 const fileName = $("board-file-name");
 const fileRemove = $("board-file-remove");
+const summaryEl = $("board-file-summary");
+const reader = createBoardFileReader(
+  /** @param {File} file */
+  (file) => readBoardFile(file, nextMonday(new Date().toISOString().slice(0, 10))),
+);
 
 /** @type {string | null} */
 let turnstileToken = null;
@@ -32,13 +38,13 @@ function showError(message) {
 }
 
 function syncButton() {
-  button.disabled = verifyBroken || turnstileToken === null;
+  button.disabled = verifyBroken || turnstileToken === null || reader.busy();
 }
 
 /** @param {boolean} pending */
 function setPending(pending) {
   button.setAttribute("aria-busy", String(pending));
-  button.disabled = pending || verifyBroken || turnstileToken === null;
+  button.disabled = pending || verifyBroken || turnstileToken === null || reader.busy();
 }
 
 function resetWidget() {
@@ -58,12 +64,8 @@ function showVerifyUnavailable() {
 async function chosenBoard() {
   const file = fileInput.files?.[0];
   if (file) {
-    try {
-      const r = savedBoardFromFile(JSON.parse(await file.text()));
-      return r.ok ? { plan: r.plan } : { error: `That file can't be used: ${r.reason}.` };
-    } catch {
-      return { error: "That file isn't valid JSON." };
-    }
+    const r = await reader.current();
+    return r?.error || !r?.plan ? { error: r?.error ?? "That file couldn't be read." } : { plan: r.plan };
   }
   if (savedBox.checked) {
     const r = savedBoardFromStorage(readItem(safeStorage(() => localStorage), SAVED_BOARD_KEY));
@@ -120,23 +122,60 @@ function syncFileZone() {
   fileRemove.hidden = !canRemove;
 }
 
+/** @param {string[]} lines */
+function showSummary(lines) {
+  summaryEl.replaceChildren(...lines.map((line) => {
+    const span = document.createElement("span");
+    span.textContent = line;
+    return span;
+  }));
+  summaryEl.hidden = lines.length === 0;
+}
+
+function clearFile() {
+  reader.select(null);
+  showSummary([]);
+}
+
+/** @param {File} file */
+async function chooseFile(file) {
+  showError("");
+  showSummary([]);
+  const result = await reader.select(file);
+  if (result?.stale) return;
+  if (result?.error) showError(result.error);
+  else showSummary(result?.summary ?? []);
+  syncButton();
+}
+
 function offerSavedBoard() {
   if (savedBoardFromStorage(readItem(safeStorage(() => localStorage), SAVED_BOARD_KEY)).ok) $("use-saved-row").hidden = false;
 }
 
 form.addEventListener("submit", createPlan);
 fileInput.addEventListener("change", () => {
-  if (fileInput.files?.length) savedBox.checked = false;
   syncFileZone();
+  const file = fileInput.files?.[0];
+  if (!file) return clearFile();
+  savedBox.checked = false;
+  const done = chooseFile(file);
+  syncButton();
+  return done;
 });
 fileRemove.addEventListener("click", () => {
   fileInput.value = "";
+  clearFile();
   syncFileZone();
+  syncButton();
   fileInput.focus();
 });
 savedBox.addEventListener("change", () => {
-  if (savedBox.checked) fileInput.value = "";
+  if (savedBox.checked) {
+    fileInput.value = "";
+    clearFile();
+  }
   syncFileZone();
+  syncButton();
 });
 offerSavedBoard();
 syncButton();

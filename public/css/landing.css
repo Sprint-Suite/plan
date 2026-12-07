@@ -597,6 +597,15 @@
   font-weight: 400;
   color: var(--lp-muted);
 }
+.landing .lp-hint,
+.landing .lp-file-summary {
+  margin: 6px 0 0;
+  font-size: 13px;
+  color: var(--lp-muted);
+}
+.landing .lp-file-summary span {
+  display: block;
+}
 .landing .lp-file-row {
   display: flex;
   align-items: center;
