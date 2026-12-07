@@ -94,12 +94,13 @@ function columnReader(map) {
   const one = (/** @type {string} */ name) => map.get(name) ?? [];
   return (/** @type {string[]} */ row, /** @type {number} */ order) => {
     const title = cleanTitle(firstCell(row, one("Summary")));
+    const key = cleanTitle(firstCell(row, one("Issue key")));
     return {
-      key: firstCell(row, one("Issue key")),
+      key: key.text,
       id: firstCell(row, one("Issue id")),
       type: firstCell(row, one("Issue Type")),
       summary: title.text,
-      cleaned: title.cleaned,
+      cleaned: title.cleaned || key.cleaned,
       shortened: title.shortened,
       parentId: firstCell(row, one("Parent")),
       done: firstCell(row, one("Status category")) === "Done",
@@ -142,7 +143,7 @@ export function readJiraTable(rows) {
   return { ok: true, table: { tickets, missing: missingOptional(map), skipped } };
 }
 
-const EMPTY_IMPORT = "that Jira export has no tickets to import";
+export const EMPTY_IMPORT = "that Jira export has no tickets to import";
 
 /**
  * Splits non-epic rows into stories and skipped rows (rules 1-4).

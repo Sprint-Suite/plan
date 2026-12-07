@@ -283,3 +283,12 @@ test("a title cut only by its key prefix is counted once", () => {
   const r = planFromJiraCsv(csv, "2026-01-05");
   assert.equal(r.ok && r.report.text.shortened, 1);
 });
+
+test("a hidden-character issue key yields a clean title, counted once", () => {
+  const csv = csvOf(REQUIRED, [["Fix\u0007", "K‮-\n1", "1", "Story"]]);
+  const r = planFromJiraCsv(csv, "2026-01-05");
+  assert.equal(r.ok, true);
+  if (!r.ok) return;
+  assert.deepEqual(Object.values(r.plan.stories).map((s) => s.title), ["K- 1 Fix"]);
+  assert.equal(r.report.text.cleaned, 1);
+});

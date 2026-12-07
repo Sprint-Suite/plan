@@ -64,7 +64,7 @@ function showVerifyUnavailable() {
 async function chosenBoard() {
   const file = fileInput.files?.[0];
   if (file) {
-    const r = await reader.current();
+    const r = await (reader.current() ?? reader.select(file));
     return r?.error || !r?.plan ? { error: r?.error ?? "That file couldn't be read." } : { plan: r.plan };
   }
   if (savedBox.checked) {
@@ -135,11 +135,12 @@ function showSummary(lines) {
 function clearFile() {
   reader.select(null);
   showSummary([]);
+  if (!verifyBroken) showError("");
 }
 
 /** @param {File} file */
 async function chooseFile(file) {
-  showError("");
+  if (!verifyBroken) showError("");
   showSummary([]);
   const result = await reader.select(file);
   if (result?.stale) return;

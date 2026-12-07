@@ -2,7 +2,7 @@
 /** Pure logic for the splash page: reading a saved board and mapping creation errors. */
 
 import { extractPlan, migratePlan, validatePlan } from "./plan-io.js";
-import { planFromJiraCsv } from "./jira-csv.js";
+import { planFromJiraCsv, EMPTY_IMPORT } from "./jira-csv.js";
 import { summaryLines } from "./jira-summary.js";
 import { saveToken, saveName, saveNewPlanSecrets } from "./session.js";
 
@@ -78,6 +78,7 @@ export function fileZoneLabel(name) {
 }
 
 const UNREADABLE = "That file couldn't be read.";
+const NO_TICKETS = "That Jira export has no tickets to import.";
 
 /** @typedef {{ plan?: any, error?: string, summary?: string[], stale?: boolean }} BoardFileResult */
 
@@ -96,7 +97,8 @@ export async function readBoardFile(file, startDate) {
   }
   if (/\.csv$/i.test(file.name)) {
     const r = planFromJiraCsv(text, startDate);
-    return r.ok && r.report ? { plan: r.plan, summary: summaryLines(r.report) } : { error: `That file can't be used: ${r.reason}.` };
+    if (r.ok && r.report) return { plan: r.plan, summary: summaryLines(r.report) };
+    return { error: r.reason === EMPTY_IMPORT ? NO_TICKETS : `That file can't be used: ${r.reason}.` };
   }
   try {
     const r = savedBoardFromFile(JSON.parse(text));

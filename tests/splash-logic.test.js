@@ -128,3 +128,9 @@ test("a rejected read clears busy and resolves to the error", async () => {
   assert.equal(reader.busy(), false);
   assert.deepEqual(await reader.current(), { error: "That file couldn't be read." });
 });
+
+test("readBoardFile words an empty Jira import exactly", async () => {
+  const csv = 'Summary,Issue key,Issue id,Issue Type\n"s","K-1","1","Sub-task"\n';
+  const r = await readBoardFile({ name: "x.csv", text: async () => csv }, "2026-01-05");
+  assert.deepEqual(r, { error: "That Jira export has no tickets to import." });
+});
