@@ -3,7 +3,7 @@
 
 const INVALID = "isn't a valid CSV file";
 
-/** @typedef {{ rows: string[][], row: string[], cell: string, inQuotes: boolean }} CsvState */
+/** @typedef {{ rows: string[][], row: string[], cell: string, inQuotes: boolean, cellStart: boolean }} CsvState */
 
 /** @param {string} text */
 function stripBom(text) {
@@ -14,6 +14,7 @@ function stripBom(text) {
 function endCell(s) {
   s.row.push(s.cell);
   s.cell = "";
+  s.cellStart = true;
 }
 
 /** A row of one empty cell is a blank line and is dropped. @param {CsvState} s */
@@ -34,17 +35,18 @@ function stepQuoted(s, src, i) {
 /** Consume one character outside quotes. A CR directly before LF belongs to the row end. @param {CsvState} s @param {string} src @param {number} i */
 function stepPlain(s, src, i) {
   const ch = src[i];
-  if (ch === '"') s.inQuotes = true;
+  if (ch === '"' && s.cellStart) s.inQuotes = true;
   else if (ch === ",") endCell(s);
   else if (ch === "\n") endRow(s);
   else if (ch !== "\r" || src[i + 1] !== "\n") s.cell += ch;
+  if (ch !== "," && ch !== "\n") s.cellStart = false;
 }
 
 /** @param {string} text @returns {{ ok: true, rows: string[][] } | { ok: false, reason: string }} */
 export function parseCsv(text) {
   const src = stripBom(text);
   /** @type {CsvState} */
-  const s = { rows: [], row: [], cell: "", inQuotes: false };
+  const s = { rows: [], row: [], cell: "", inQuotes: false, cellStart: true };
   for (let i = 0; i < src.length; i++) {
     if (s.inQuotes) i = stepQuoted(s, src, i);
     else stepPlain(s, src, i);

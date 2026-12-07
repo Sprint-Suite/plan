@@ -52,12 +52,12 @@ function indexHeader(header) {
 }
 
 /**
- * Indexes for a custom field under its bare or `Custom field (name)` header.
+ * Indexes, in column order, for a field under its bare and `Custom field (name)` headers.
  * @param {Map<string, number[]>} map
  * @param {string} name
  */
 function fieldCols(map, name) {
-  return map.get(name) ?? map.get(`Custom field (${name})`) ?? [];
+  return [...(map.get(name) ?? []), ...(map.get(`Custom field (${name})`) ?? [])].sort((a, b) => a - b);
 }
 
 /**
@@ -94,9 +94,10 @@ function columnReader(map) {
   const one = (/** @type {string} */ name) => map.get(name) ?? [];
   return (/** @type {string[]} */ row, /** @type {number} */ order) => {
     const title = cleanTitle(firstCell(row, one("Summary")));
-    const key = cleanTitle(firstCell(row, one("Issue key")));
+    const rawKey = firstCell(row, one("Issue key"));
+    const key = cleanTitle(rawKey);
     return {
-      key: key.text,
+      key: key.text === "" ? "" : rawKey,
       id: firstCell(row, one("Issue id")),
       type: firstCell(row, one("Issue Type")),
       summary: title.text,
@@ -277,7 +278,7 @@ function buildPlan(startDate, c, r) {
     const id = newId("story");
     const epicRowId = r.link.get(t.key);
     const epicId = epicRowId ? r.epics.get(epicRowId).id : null;
-    const title = capTitle(`${t.key} ${t.summary}`);
+    const title = cleanTitle(`${t.key} ${t.summary}`);
     if (title.shortened && !t.shortened) text.shortened++;
     plan.stories[id] = { id, title: title.text, summary: "", points: p.points, epicId };
     plan.backlog.push(id);

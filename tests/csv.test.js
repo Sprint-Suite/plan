@@ -38,3 +38,11 @@ test("no trailing newline", () => {
 test("unterminated quote fails", () => {
   assert.deepEqual(parseCsv('a\n"open'), { ok: false, reason: "isn't a valid CSV file" });
 });
+
+test("a quote inside an unquoted cell is literal", () => {
+  assert.deepEqual(rowsOf('a,b\nx"y,z\n'), [["a", "b"], ['x"y', "z"]]);
+});
+
+test("characters after a closing quote are appended literally", () => {
+  assert.deepEqual(rowsOf('a,b\n"x"y,z\n'), [["a", "b"], ["xy", "z"]]);
+});

@@ -292,3 +292,20 @@ test("a hidden-character issue key yields a clean title, counted once", () => {
   assert.deepEqual(Object.values(r.plan.stories).map((s) => s.title), ["K- 1 Fix"]);
   assert.equal(r.report.text.cleaned, 1);
 });
+
+test("an empty bare points column does not hide the populated prefixed one", () => {
+  const header = [...REQUIRED, "Story Points", "Custom field (Story Points)", "Rank", "Custom field (Rank)"];
+  const [t] = tableOf(header, [["A", "K-1", "1", "Story", "", "5", "", "0|abc"]]).tickets;
+  assert.deepEqual(t.points, ["5", ""]);
+  assert.equal(t.rank, "0|abc");
+  const r = planFromJiraCsv(csvOf(header, [["A", "K-1", "1", "Story", "", "5", "", "0|b"]]), "2026-01-05");
+  assert.equal(r.ok && r.report.points.defaulted, 0);
+});
+
+test("a Blocks link naming a hidden-character key still makes the dependency", () => {
+  const header = [...REQUIRED, "Outward issue link (Blocks)"];
+  const csv = csvOf(header, [["Fix", "K‮-\n1", "1", "Story", ""], ["Other", "K-2", "2", "Story", "K‮-\n1"]]);
+  const r = planFromJiraCsv(csv, "2026-01-05");
+  assert.equal(r.ok && r.plan.deps.length, 1);
+  assert.equal(r.ok && r.report.linksDropped, 0);
+});

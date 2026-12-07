@@ -144,7 +144,7 @@ async function chooseFile(file) {
   showSummary([]);
   const result = await reader.select(file);
   if (result?.stale) return;
-  if (result?.error) showError(result.error);
+  if (result?.error) { if (!verifyBroken) showError(result.error); }
   else showSummary(result?.summary ?? []);
   syncButton();
 }
