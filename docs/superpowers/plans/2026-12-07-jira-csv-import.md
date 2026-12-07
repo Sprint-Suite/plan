@@ -196,6 +196,33 @@ These are the failure modes most likely to reach a user, with the test that pins
 - [ ] **Step 4: Run** `npm test && npm run typecheck`. Expected: PASS.
 - [ ] **Step 5: Commit** `feat(import): Jira summary copy and file-selection reader (plan#56)`.
 
+### Task 4b: Clean imported titles
+
+**Files:**
+- Modify: `public/js/jira-csv.js`, `public/js/jira-summary.js`
+- Test: `tests/jira-csv.test.js`, `tests/jira-summary.test.js`
+
+**Interfaces:**
+- Produces:
+  - `cleanTitle(raw: string) → { text: string, cleaned: boolean, shortened: boolean }`, exported from `jira-csv.js`.
+  - `JiraReport` gains `text: { cleaned: number, shortened: number }`.
+  - `summaryLines` gains two items after the points items: `<n> title(s) had hidden characters removed` and `<n> title(s) shortened to 200 characters`.
+
+Rules: the spec section "Cleaning imported text", verbatim. Apply `cleanTitle` to each epic's title and to each story's summary before the key is prefixed. Then cap the full story title (`key + " " + cleaned summary`) at 200 code points. Count each title at most once per flag. A summary that is empty after cleaning counts in `skipped.incomplete`.
+
+- [ ] **Step 1: Write the failing tests:**
+  - `cleanTitle strips hidden characters`: `"a\u200Bb\u202Ec\u0007"` → `{ text: "abc", cleaned: true, shortened: false }`.
+  - `cleanTitle whitespace`: `"  a\n\tb  "` → `"a b"`, with `cleaned` false, since whitespace normalising alone is not "hidden".
+  - `cleanTitle caps at 200 code points`: 250 × `"😀"` → `Array.from(text).length === 200`, ending `"…"`, with `shortened` true.
+  - `import counts cleaned and shortened`: a CSV with one zero-width summary and one 300-char summary gives `report.text` `{ cleaned: 1, shortened: 1 }`, and every story title is 200 code points or fewer.
+  - `invisible-only summary is incomplete`: a summary of `"\u200B\u200B"` gives `skipped.incomplete === 1`.
+  - `summaryLines` includes `"1 title had hidden characters removed"` and `"1 title shortened to 200 characters"`.
+  - The fixture report has `text` `{ cleaned: 0, shortened: 0 }`, and its summary lines are unchanged.
+- [ ] **Step 2: Run** the two test files. Expected: FAIL.
+- [ ] **Step 3: Implement.** `cleanTitle` uses a single character-class regex for removal, and `Array.from` for the cap.
+- [ ] **Step 4: Run** `npm test && npm run typecheck`. Expected: PASS.
+- [ ] **Step 5: Commit** `feat(import): strip hidden characters and cap imported titles (plan#56)`.
+
 ### Task 5: Splash wiring and headless acceptance check
 
 **Files:**

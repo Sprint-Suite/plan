@@ -84,6 +84,19 @@ A team prepares a PI planning filter in Jira Cloud that lists its planning candi
 | Dependencies | `Outward issue link (Blocks)` on X naming Y → X blocks Y. `Inward issue link (Blocks)` on Y naming X → the same pair. Pairs are de-duplicated. A link to a ticket that was not imported, or from a ticket to itself, is dropped and counted. Other link types (Relates, Cloners, …) are ignored. |
 | Settings | `createInitialState(nextMonday(today))` defaults, exactly as a blank plan. The plan name comes from the form, as today. |
 
+### Cleaning imported text (David, 2026-12-07)
+
+Story and epic titles are cleaned before use, because Jira text can carry characters that hide or disguise what is shown:
+
+- Line breaks and tabs become a space. Other control characters (U+0000–U+001F, U+007F–U+009F) are removed.
+- Zero-width and direction-override characters are removed: U+200B–U+200F, U+202A–U+202E, U+2060, U+2066–U+2069, U+061C, U+FEFF.
+- Runs of whitespace collapse to one space, and the ends are trimmed.
+- A title longer than **200 characters** (counted in code points, so emoji are never split) is cut to 199 characters plus `…`.
+- A summary that is empty after cleaning makes the row incomplete (skipped and counted).
+- Counted in the report: `text.cleaned` (titles that lost hidden characters) and `text.shortened`.
+
+The app holds no AI and acts on no text, so no "prompt" detection is attempted: imported text is data, shown with `textContent`.
+
 ### Skipped rows
 
 - An `Epic` row is never skipped by a parent rule. Its own `Parent` (an Initiative or similar) is ignored.
