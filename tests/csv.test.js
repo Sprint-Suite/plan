@@ -39,10 +39,24 @@ test("unterminated quote fails", () => {
   assert.deepEqual(parseCsv('a\n"open'), { ok: false, reason: "isn't a valid CSV file" });
 });
 
-test("a quote inside an unquoted cell is literal", () => {
-  assert.deepEqual(rowsOf('a,b\nx"y,z\n'), [["a", "b"], ['x"y', "z"]]);
+/** @param {string} text */
+function reasonOf(text) {
+  const r = parseCsv(text);
+  return r.ok ? "" : r.reason;
+}
+
+test("a quote inside an unquoted cell is rejected with its line", () => {
+  assert.equal(reasonOf('a,b\nx"y,z\n'), "isn't a valid CSV file (bad quote on line 2)");
 });
 
-test("characters after a closing quote are appended literally", () => {
-  assert.deepEqual(rowsOf('a,b\n"x"y,z\n'), [["a", "b"], ["xy", "z"]]);
+test("text after a closing quote is rejected with its line", () => {
+  assert.equal(reasonOf('a,b\n"x"y,z\n'), "isn't a valid CSV file (bad quote on line 2)");
+});
+
+test("the bad-quote line counts newlines inside quoted cells", () => {
+  assert.equal(reasonOf('a,b\n"x\ny",z\nq"r,s\n'), "isn't a valid CSV file (bad quote on line 4)");
+});
+
+test("a closed quoted cell may end at CRLF or end of input", () => {
+  assert.deepEqual(rowsOf('a\r\n"x"\r\n"y"'), [["a"], ["x"], ["y"]]);
 });
