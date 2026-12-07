@@ -79,15 +79,17 @@
                 <input type="text" id="your-name-input" placeholder="Your name" autocomplete="name" maxlength="40" required />
               </div>
               <div class="lp-field">
-                <span id="board-file-title" class="lp-field__label">Start from a saved board <span class="lp-opt">(optional)</span></span>
+                <span id="board-file-title" class="lp-field__label">Start from a saved board or Jira export <span class="lp-opt">(optional)</span></span>
                 <div class="lp-file-row">
                   <label class="lp-file">
-                    <input type="file" id="board-file-input" accept=".json,application/json" aria-labelledby="board-file-title" aria-describedby="board-file-name" />
+                    <input type="file" id="board-file-input" accept=".json,application/json,.csv,text/csv" aria-labelledby="board-file-title" aria-describedby="board-file-name" />
                     <span class="lp-file__choose" aria-hidden="true">Choose file</span>
                     <span id="board-file-name" class="lp-file__name">No file chosen</span>
                   </label>
                   <button type="button" id="board-file-remove" class="lp-btn-outline" hidden>Remove</button>
                 </div>
+                <p class="lp-hint">Jira: Filter → Export → CSV (all fields) · <button type="button" class="lp-link-btn" data-jira-help>How to export from Jira</button></p>
+                <p id="board-file-summary" class="lp-file-summary" role="status" hidden></p>
                 <label class="check" id="use-saved-row" hidden>
                   <input type="checkbox" id="use-saved-input" />
                   <span>Start from the plan saved in this browser</span>
@@ -163,6 +165,7 @@
 
     <script type="module" src="/js/splash-page.js"></script>
     <script type="module" src="/js/licence-modal.js"></script>
+    <script type="module" src="/js/jira-help-modal.js"></script>
     <script type="module" src="/js/privacy-modal.js"></script>
   </body>
 </html>

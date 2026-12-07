@@ -597,6 +597,15 @@
   font-weight: 400;
   color: var(--lp-muted);
 }
+.landing .lp-hint,
+.landing .lp-file-summary {
+  margin: 6px 0 0;
+  font-size: 13px;
+  color: var(--lp-muted);
+}
+.landing .lp-file-summary span {
+  display: block;
+}
 .landing .lp-file-row {
   display: flex;
   align-items: center;
@@ -705,4 +714,66 @@
 }
 .landing .lp-nowrap {
   white-space: nowrap;
+}
+
+/* "How to export from Jira" link and modal content. */
+.landing .lp-link-btn {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: var(--lp-accent);
+  text-decoration: underline;
+  cursor: pointer;
+}
+.landing .lp-link-btn:hover {
+  color: var(--lp-accent-hover);
+}
+.ins .jira-help {
+  padding-left: 22px;
+}
+.ins .jira-help > li {
+  margin-bottom: 20px;
+}
+.ins .jira-help h3 {
+  margin: 0 0 4px;
+  font-size: 16px;
+}
+.ins .jira-help__label {
+  margin: 10px 0 2px;
+  font-size: 13px;
+  color: var(--faint);
+}
+.ins .jira-help pre {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0 0 6px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--panel);
+}
+.ins .jira-help code {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 13px;
+}
+.ins .jira-help pre .btn {
+  flex: none;
+}
+.ins .jira-help figure {
+  margin: 12px 0 0;
+}
+.ins .jira-help img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  border-radius: 8px;
+}
+.ins .jira-help figcaption {
+  margin-top: 4px;
+  font-size: 13px;
+  color: var(--faint);
 }
