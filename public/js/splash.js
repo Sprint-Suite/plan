@@ -2,6 +2,8 @@
 /** Pure logic for the splash page: reading a saved board and mapping creation errors. */
 
 import { extractPlan, migratePlan, validatePlan } from "./plan-io.js";
+import { planFromJiraCsv } from "./jira-csv.js";
+import { summaryLines } from "./jira-summary.js";
 import { saveToken, saveName, saveNewPlanSecrets } from "./session.js";
 
 export const SAVED_BOARD_KEY = "sprintplan:board";
@@ -73,4 +75,57 @@ export function enterPlanUrl(c, name, { local, tab }) {
 /** What the board-file zone shows for the chosen file name. @param {string | null} name */
 export function fileZoneLabel(name) {
   return name ? { text: name, canRemove: true } : { text: "No file chosen", canRemove: false };
+}
+
+/** @typedef {{ plan?: any, error?: string, summary?: string[], stale?: boolean }} BoardFileResult */
+
+/**
+ * Reads a chosen board file (a Jira CSV or a downloaded board JSON).
+ * @param {{ name: string, text: () => Promise<string> }} file @param {string} startDate
+ * @returns {Promise<BoardFileResult>}
+ */
+export async function readBoardFile(file, startDate) {
+  const text = await file.text();
+  if (/\.csv$/i.test(file.name)) {
+    const r = planFromJiraCsv(text, startDate);
+    return r.ok && r.report ? { plan: r.plan, summary: summaryLines(r.report) } : { error: `That file can't be used: ${r.reason}.` };
+  }
+  try {
+    const r = savedBoardFromFile(JSON.parse(text));
+    return r.ok ? { plan: r.plan } : { error: `That file can't be used: ${r.reason}.` };
+  } catch {
+    return { error: "That file isn't valid JSON." };
+  }
+}
+
+/**
+ * Tracks the latest chosen file so a slow read of an earlier one is ignored.
+ * @template F
+ * @param {(file: F) => Promise<BoardFileResult>} read
+ */
+export function createBoardFileReader(read) {
+  let seq = 0;
+  /** @type {Promise<BoardFileResult> | null} */
+  let promise = null;
+  let pending = false;
+  return {
+    /** @param {F | null} file */
+    select(file) {
+      const mine = ++seq;
+      if (file === null) {
+        promise = null;
+        pending = false;
+        return null;
+      }
+      pending = true;
+      promise = read(file).then((r) => {
+        if (mine !== seq) return { stale: true };
+        pending = false;
+        return r;
+      });
+      return promise;
+    },
+    current: () => promise,
+    busy: () => pending,
+  };
 }

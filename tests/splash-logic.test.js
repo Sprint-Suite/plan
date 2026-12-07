@@ -3,7 +3,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createInitialState } from "../public/js/store.js";
 import { exportPlan } from "../public/js/plan-io.js";
-import { savedBoardFromStorage, savedBoardFromFile, createErrorMessage, enterPlanUrl, fileZoneLabel } from "../public/js/splash.js";
+import { readFileSync } from "node:fs";
+import { createBoardFileReader, readBoardFile, savedBoardFromStorage, savedBoardFromFile, createErrorMessage, enterPlanUrl, fileZoneLabel } from "../public/js/splash.js";
 
 const plan = createInitialState("2026-01-05");
 
@@ -62,4 +63,54 @@ test("file zone shows 'No file chosen' and no Remove when nothing is chosen", ()
 
 test("file zone shows the chosen file's name with Remove", () => {
   assert.deepEqual(fileZoneLabel("board.json"), { text: "board.json", canRemove: true });
+});
+
+test("stale read is discarded", async () => {
+  /** @type {Array<(v: any) => void>} */
+  const resolvers = [];
+  const reader = createBoardFileReader(() => new Promise((res) => resolvers.push(res)));
+  const a = reader.select({ name: "a.csv" });
+  const b = reader.select({ name: "b.csv" });
+  resolvers[0]({ plan: "a" });
+  assert.deepEqual(await a, { stale: true });
+  assert.equal(reader.current(), b);
+  resolvers[1]({ plan: "b" });
+  assert.deepEqual(await b, { plan: "b" });
+});
+
+test("reader is busy while pending and clears on select(null)", async () => {
+  /** @type {Array<(v: any) => void>} */
+  const resolvers = [];
+  const reader = createBoardFileReader(() => new Promise((res) => resolvers.push(res)));
+  assert.equal(reader.busy(), false);
+  const p = reader.select({ name: "a.csv" });
+  assert.equal(reader.busy(), true);
+  resolvers[0]({ plan: "a" });
+  await p;
+  assert.equal(reader.busy(), false);
+  reader.select({ name: "b.csv" });
+  assert.equal(reader.busy(), true);
+  assert.equal(reader.select(null), null);
+  assert.equal(reader.busy(), false);
+  assert.equal(reader.current(), null);
+});
+
+test("readBoardFile routes by extension", async () => {
+  const csv = readFileSync(new URL("./fixtures/jira-cloud-pi-filter.csv", import.meta.url), "utf8");
+  const c = await readBoardFile({ name: "PI.CSV", text: async () => csv }, "2026-01-05");
+  assert.ok(c.plan);
+  assert.equal(c.summary?.[0], "Jira: 5 epics · 38 stories · 3 dependencies");
+  const json = JSON.stringify(exportPlan(plan, "2026-01-01T00:00:00Z"));
+  const j = await readBoardFile({ name: "board.json", text: async () => json }, "2026-01-05");
+  assert.ok(j.plan);
+  assert.equal(j.summary, undefined);
+});
+
+test("readBoardFile keeps the file error copy", async () => {
+  const bad = await readBoardFile({ name: "x.json", text: async () => "{nope" }, "2026-01-05");
+  assert.deepEqual(bad, { error: "That file isn't valid JSON." });
+  const foreign = await readBoardFile({ name: "x.json", text: async () => "{}" }, "2026-01-05");
+  assert.match(foreign.error ?? "", /^That file can't be used: .*\.$/);
+  const csv = await readBoardFile({ name: "x.csv", text: async () => "nothing" }, "2026-01-05");
+  assert.match(csv.error ?? "", /^That file can't be used: .*\.$/);
 });
