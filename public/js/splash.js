@@ -77,6 +77,8 @@ export function fileZoneLabel(name) {
   return name ? { text: name, canRemove: true } : { text: "No file chosen", canRemove: false };
 }
 
+const UNREADABLE = "That file couldn't be read.";
+
 /** @typedef {{ plan?: any, error?: string, summary?: string[], stale?: boolean }} BoardFileResult */
 
 /**
@@ -85,7 +87,13 @@ export function fileZoneLabel(name) {
  * @returns {Promise<BoardFileResult>}
  */
 export async function readBoardFile(file, startDate) {
-  const text = await file.text();
+  /** @type {string} */
+  let text;
+  try {
+    text = await file.text();
+  } catch {
+    return { error: UNREADABLE };
+  }
   if (/\.csv$/i.test(file.name)) {
     const r = planFromJiraCsv(text, startDate);
     return r.ok && r.report ? { plan: r.plan, summary: summaryLines(r.report) } : { error: `That file can't be used: ${r.reason}.` };
@@ -118,7 +126,7 @@ export function createBoardFileReader(read) {
         return null;
       }
       pending = true;
-      promise = read(file).then((r) => {
+      promise = read(file).catch(() => ({ error: UNREADABLE })).then((r) => {
         if (mine !== seq) return { stale: true };
         pending = false;
         return r;

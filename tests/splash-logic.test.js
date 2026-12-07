@@ -114,3 +114,17 @@ test("readBoardFile keeps the file error copy", async () => {
   const csv = await readBoardFile({ name: "x.csv", text: async () => "nothing" }, "2026-01-05");
   assert.match(csv.error ?? "", /^That file can't be used: .*\.$/);
 });
+
+test("readBoardFile reports an unreadable file", async () => {
+  const file = { name: "x.csv", text: () => Promise.reject(new Error("denied")) };
+  assert.deepEqual(await readBoardFile(file, "2026-01-05"), { error: "That file couldn't be read." });
+});
+
+test("a rejected read clears busy and resolves to the error", async () => {
+  const reader = createBoardFileReader(() => Promise.reject(new Error("boom")));
+  const p = reader.select({ name: "a.csv" });
+  assert.equal(reader.busy(), true);
+  assert.deepEqual(await p, { error: "That file couldn't be read." });
+  assert.equal(reader.busy(), false);
+  assert.deepEqual(await reader.current(), { error: "That file couldn't be read." });
+});
