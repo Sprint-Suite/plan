@@ -123,6 +123,24 @@ If nothing importable remains (0 stories and 0 epics), the import fails: "That J
 - A non-CSV `.csv` file or missing columns: "That file can't be used: this isn't a Jira CSV export."
 - Creation failures: the existing `createErrorMessage` paths (the server still validates the document).
 
+## "How to export from Jira" modal (David, 2026-12-07)
+
+A **How to export from Jira** button sits in the hint line under the file picker. It opens a modal built with the existing `buildDialog` / `showDialog` shell (`public/js/modal-dialog.js`), the same one the Licence and Privacy pop-ups use. The content is trusted static HTML held in a module, as the licence text is. Images are **drawn illustrations** (David's choice): SVG files in `public/illos/`, in Sprintplan's palette, containing no real Jira data and no Atlassian logos.
+
+Steps the modal covers:
+1. **Mark the candidates.** Add a label (e.g. `PI-4`) to each candidate ticket **and its epic**, or note the ticket keys.
+2. **Search with JQL.** Filters → Advanced issue search → switch to JQL. Paste one of these:
+   - by label: `labels = "PI-4" ORDER BY Rank ASC`
+   - by key: `key in (NOVA-101, NOVA-106, NOVA-107) ORDER BY Rank ASC`
+   - by label, plus epics that aren't labelled: `labels = "PI-4" OR key in (NOVA-101, NOVA-102) ORDER BY Rank ASC`
+
+   Each query has a **Copy** button (`navigator.clipboard`, with a "select and copy" fallback message, as the Facilitator links do).
+3. **Optional:** save the filter, so next PI you only change the label.
+4. **Export:** Export → **Export CSV (all fields)**.
+5. **Back in Sprintplan:** choose the file. Tip: include the epics, or their stories land in "No epic".
+
+Illustrations: one for the JQL search box (step 2), one for the Export menu (step 4), and one for the Sprintplan file picker with its summary line (step 5).
+
 ## Testing
 
 - `tests/jira-csv.test.js` (node `--test`, pure module):
