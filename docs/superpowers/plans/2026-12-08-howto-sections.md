@@ -42,34 +42,7 @@
 - [ ] **Step 5: Screenshot** `/` at 1280 and 375 px wide using the Playwright recipe in memory (`dev-env-verification`). Inspect both for the Review Focus 1 and 3 checks.
 - [ ] **Step 6: Commit:** `feat(seo): quarterly planning how-to section on the splash`.
 
-### Task 2: Sprintpoker (`/var/www/scrumpoker`, branch `feat/howto-section`)
-
-**Files:**
-- Modify: `public/index.html`: add the section after the `lp-steps` ("How it works") section and before `lp-faq`. Include the "Why Fibonacci?" paragraph and the closing paragraph. In all four description strings (meta, og, twitter, JSON-LD), change `for Scrum teams.` to `for Scrum and Agile teams.`. Add `<link rel="icon" href="/favicon.ico" sizes="32x32">` before the SVG icon link.
-- Create: `public/favicon.ico`: 16, 32 and 48 px PNG-in-ICO rendered from `public/favicon.svg` (the same method as plan PR #64).
-- Modify: `public/css/landing.css`: style the section to match `.lp-steps`/`.lp-faq` (the H2 size rule on line 114 is extended to `.lp-about h2`).
-- Test: `tests/http-app.test.js`, `tests/e2e/splash.spec.js`
-
-- [ ] **Step 1: Write the failing tests.** In `http-app.test.js`, `test('GET /favicon.ico serves the icon')` asserts a 200 status and `content-type` matching `/icon/`. In `splash.spec.js`, `test('the splash shows the planning poker how-to and every description names Scrum and Agile teams')` asserts that the heading `How to run planning poker` is visible. It also asserts that the meta description, og:description, twitter:description and the JSON-LD WebApplication `description` each contain `for Scrum and Agile teams.`.
-- [ ] **Step 2: Run** `npm test` and `npx playwright test tests/e2e/splash.spec.js`. Expected: the new tests fail.
-- [ ] **Step 3: Implement** the files above.
-- [ ] **Step 4: Run** `npm test` and the splash spec. Expected: all pass.
-- [ ] **Step 5: Screenshot** at 1280 and 375 px wide, and check Review Focus 1 and 3.
-- [ ] **Step 6: Commit:** `feat(seo): planning poker how-to section, Agile wording, favicon.ico`.
-
-### Task 3: Sprintretro (`/var/www/retrospective`, branch `feat/howto-section`)
-
-**Files:**
-- Modify: `public/index.html`: add the section after the `how-title` section and before `what-title`. In the meta and og descriptions, change `for Scrum teams.` to `for Scrum and Agile teams.`. Add a `<script type="application/ld+json">` WebApplication block matching Plan's: name `Sprintretro`, url `https://sprintretro.uk/`, `applicationCategory` `BusinessApplication`, `operatingSystem` `Any`, and offers price `0` GBP. Its description is the new meta description.
-- Modify: `public/css/board.css`: add an `.landing .lp-howto` list rule next to the `.lp-about` rules.
-- Test: `tests/e2e/splash.spec.js`
-
-- [ ] **Step 1: Write the failing test** `test('the splash shows the retrospective how-to and valid WebApplication data')`. It asserts that the heading `How to run a sprint retrospective` is visible. It also asserts that the JSON-LD parses, has `@type` `WebApplication`, name `Sprintretro` and `offers.price` `"0"`, and that its description equals the meta description content.
-- [ ] **Step 2: Run** `npx playwright test tests/e2e/splash.spec.js`. Expected: the new test fails.
-- [ ] **Step 3: Implement** the files above. Format with prettier.
-- [ ] **Step 4: Run** `npm run verify` and the splash spec. Expected: all pass, including eslint, prettier, coverage and the jscpd duplication check under 3%.
-- [ ] **Step 5: Screenshot** at 1280 and 375 px wide, and check Review Focus 1 and 3.
-- [ ] **Step 6: Commit:** `feat(seo): retrospective how-to section, Agile wording, WebApplication data`.
+Tasks 2 and 3 (Sprintpoker and Sprintretro) are in each repo's own `docs/superpowers/specs/2026-12-08-howto-section-design.md`.
 
 ### Task 4: Review, merge, deploy, verify
 
