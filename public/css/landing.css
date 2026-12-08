@@ -299,6 +299,19 @@
   line-height: 1.6;
   margin-bottom: 12px;
 }
+.landing .lp-howto {
+  list-style: decimal;
+  padding-left: 1.4em;
+  margin-bottom: 16px;
+  font-size: 17px;
+  line-height: 1.6;
+}
+.landing .lp-howto li {
+  margin-bottom: 8px;
+}
+.landing .lp-howto strong {
+  color: var(--lp-deep);
+}
 .landing .lp-steps {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
