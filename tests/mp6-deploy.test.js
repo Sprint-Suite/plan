@@ -38,11 +38,19 @@ test("apache :443 vhost: /api/ proxied, X-Real-IP overwritten, no Suite endpoint
   }
 });
 
-for (const [name, conf] of [["static", vhostConf], [":443", proxyConf]]) {
-  test(`apache ${name} vhost: board and privacy rewrites, Turnstile in the CSP`, () => {
-    assertVhostBasics(conf);
-  });
-}
+test("apache :443 vhost: board and privacy rewrites, Turnstile in the CSP", () => {
+  assertVhostBasics(proxyConf);
+});
+
+test("apache :443 vhost: www redirects to the bare domain", () => {
+  assert.match(proxyConf, /^\s*ServerAlias www\.sprintplan\.uk$/m);
+  assert.match(proxyConf, /RewriteCond %\{HTTP_HOST\} \^www\\\. \[NC\]\n\s*RewriteRule \^ https:\/\/sprintplan\.uk%\{REQUEST_URI\} \[R=301,L,NE\]/);
+});
+
+test("apache :80 vhost: answers for www and sends everything to https on the bare domain", () => {
+  assert.match(vhostConf, /^\s*ServerAlias www\.sprintplan\.uk$/m);
+  assert.match(vhostConf, /^\s*RewriteRule \^ https:\/\/sprintplan\.uk%\{REQUEST_URI\} \[R=301,L,NE\]$/m);
+});
 
 /** @param {string} vhostConf */
 function assertVhostBasics(vhostConf) {
