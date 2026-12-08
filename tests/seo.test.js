@@ -31,6 +31,13 @@ test("the splash and privacy pages are indexable", async () => {
   assert.doesNotMatch(await body("/privacy"), NOINDEX);
 });
 
+test("the favicon files are served", async () => {
+  for (const path of ["/favicon.ico", "/favicon.svg", "/apple-touch-icon.png"]) {
+    const res = await fetch(`${server.httpUrl}${path}`);
+    assert.equal(res.status, 200, path);
+  }
+});
+
 test("robots.txt points at a sitemap that lists the public pages", async () => {
   assert.match(await body("/robots.txt"), /^Sitemap: https:\/\/sprintplan\.uk\/sitemap\.xml$/m);
   const sitemap = await body("/sitemap.xml");
