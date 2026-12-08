@@ -44,3 +44,10 @@ test("robots.txt points at a sitemap that lists the public pages", async () => {
   assert.match(sitemap, /<loc>https:\/\/sprintplan\.uk\/<\/loc>/);
   assert.match(sitemap, /<loc>https:\/\/sprintplan\.uk\/privacy<\/loc>/);
 });
+
+test("the splash carries the quarterly planning how-to", async () => {
+  const html = await body("/");
+  assert.match(html, /<h2 id="howto-title">How to plan a quarter of sprints<\/h2>/);
+  assert.match(html, /name="description" content="Free quarterly sprint planning for Scrum and Agile teams\./);
+  assert.match(html, /property="og:description" content="Free quarterly sprint planning for Scrum and Agile teams\./);
+});
