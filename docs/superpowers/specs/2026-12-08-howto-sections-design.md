@@ -25,7 +25,7 @@ A quarterly plan works best when the team can see the whole horizon at once inst
 5. **Map dependencies.** Mark which stories block others, so a blocker never lands in a later sprint than the work that needs it.
 6. **Treat it as a forecast.** Share the plan with stakeholders, then revisit it after every sprint as real velocity comes in.
 
-Sprintplan does steps 1 to 5 on one shared board. Sprints appear from your dates, and capacity comes from your velocity less a buffer. Each sprint shows its load against that capacity, and over-commitment and dependency clashes are flagged as soon as a story is dropped. You can start from scratch or import a Jira filter export.
+Sprintplan does steps 1 to 5 on one shared board. Sprints appear from your dates, and capacity comes from your velocity less a buffer. Each sprint shows its load against that capacity, and over-commitment is flagged as soon as a story is dropped, as is a dependency clash between two stories already in sprints. You can start from scratch or import a Jira filter export.
 
 ## Sprintplan: wording and metadata
 
