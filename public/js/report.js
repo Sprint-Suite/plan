@@ -125,10 +125,11 @@ export function reportModel(state) {
 
 // --- per-renderer escaping -------------------------------------------------
 
-/** Markdown: escape the metacharacters that break a table cell (pipe) or inject
- * formatting (asterisk, underscore, backtick); backslash first so it cannot eat
- * a following escape. */
-const mdEscape = (/** @type {unknown} */ v) => String(v).replace(/[\\`*_|]/g, (c) => "\\" + c);
+/** Markdown: backslash-escape every character that can start formatting, a
+ * table break, raw HTML, a link, an image, an entity or a heading, and fold line
+ * breaks to spaces so text stays on its own line. */
+const mdEscape = (/** @type {unknown} */ v) =>
+  String(v).replace(/[\r\n]+/g, " ").replace(/[\\`*_|<>[\]!&#~]/g, (c) => "\\" + c);
 
 /** HTML: entity-encode the ampersand (first), angle brackets, and double-quote
  * so user text can never be read as markup. */
@@ -159,7 +160,7 @@ const csvField = (/** @type {unknown} */ v) => {
 export function toMarkdown(model) {
   const { header, sprints, overCommitment, warnings } = model;
   const out = [];
-  out.push(`# ${header.title ?? "Sprint Plan"}`, "");
+  out.push(`# ${mdEscape(header.title ?? "Sprint Plan")}`, "");
   out.push(
     `${header.startDate} – ${header.endDate} · ${header.sprintCount} sprints · ` +
       `${header.storyCount} stories · ${header.totalPlacedPoints}/${header.totalCapacity} pts`,
@@ -167,7 +168,7 @@ export function toMarkdown(model) {
   );
 
   for (const sp of sprints) {
-    out.push(`## ${sp.name} (${sp.startDate} – ${sp.endDate})${sp.isPartial ? " — partial" : ""}`);
+    out.push(`## ${mdEscape(sp.name)} (${sp.startDate} – ${sp.endDate})${sp.isPartial ? " — partial" : ""}`);
     out.push(`Capacity ${sp.capacity} · placed ${sp.placed} · ${sp.pillState}`);
     if (sp.stories.length) {
       out.push("", "| Story | Points |", "| --- | ---: |");
@@ -197,8 +198,8 @@ export function toMarkdown(model) {
   if (warnings.length) {
     for (const w of warnings) {
       out.push(
-        `- ${w.label}: ${mdEscape(w.blockedTitle)} (${w.blockedSprint}) needs ` +
-          `${mdEscape(w.blockerTitle)} (${w.blockerSprint}) — scheduled too early`,
+        `- ${mdEscape(w.label)}: ${mdEscape(w.blockedTitle)} (${mdEscape(w.blockedSprint)}) needs ` +
+          `${mdEscape(w.blockerTitle)} (${mdEscape(w.blockerSprint)}) — scheduled too early`,
       );
     }
   } else {

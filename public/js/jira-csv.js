@@ -47,7 +47,11 @@ export function cleanTitle(raw) {
 function indexHeader(header) {
   /** @type {Map<string, number[]>} */
   const map = new Map();
-  header.forEach((name, i) => map.set(name, [...(map.get(name) ?? []), i]));
+  header.forEach((name, i) => {
+    const cols = map.get(name);
+    if (cols) cols.push(i);
+    else map.set(name, [i]);
+  });
   return map;
 }
 

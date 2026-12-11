@@ -3,7 +3,11 @@
 
 const INVALID = "isn't a valid CSV file";
 
-/** @typedef {{ rows: string[][], row: string[], cell: string, inQuotes: boolean, cellStart: boolean, closed: boolean, line: number }} CsvState */
+/** Bounds on a hostile file's cost. A real Jira export measured 489 columns and an 8,185-character cell. */
+export const CSV_LIMITS = { maxColumns: 2000, maxCells: 2_000_000, maxCellLength: 100_000 };
+
+/** @typedef {typeof CSV_LIMITS} CsvLimits */
+/** @typedef {{ rows: string[][], row: string[], cell: string, inQuotes: boolean, cellStart: boolean, closed: boolean, line: number, cells: number, widest: number }} CsvState */
 
 /** @param {string} text */
 function stripBom(text) {
@@ -13,6 +17,8 @@ function stripBom(text) {
 /** @param {CsvState} s */
 function endCell(s) {
   s.row.push(s.cell);
+  s.cells++;
+  s.widest = Math.max(s.widest, s.row.length);
   s.cell = "";
   s.cellStart = true;
   s.closed = false;
@@ -46,15 +52,27 @@ function stepPlain(s, src, i) {
   return true;
 }
 
-/** @param {string} text @returns {{ ok: true, rows: string[][] } | { ok: false, reason: string }} */
-export function parseCsv(text) {
+/** @param {CsvState} s @param {CsvLimits} limits @returns {string | null} */
+function overLimit(s, limits) {
+  if (s.cell.length > limits.maxCellLength) return `a cell is longer than ${limits.maxCellLength} characters`;
+  if (s.widest > limits.maxColumns) return `it has more than ${limits.maxColumns} columns`;
+  return s.cells > limits.maxCells ? `it has more than ${limits.maxCells} cells` : null;
+}
+
+/**
+ * @param {string} text @param {CsvLimits} [limits]
+ * @returns {{ ok: true, rows: string[][] } | { ok: false, reason: string }}
+ */
+export function parseCsv(text, limits = CSV_LIMITS) {
   const src = stripBom(text);
   /** @type {CsvState} */
-  const s = { rows: [], row: [], cell: "", inQuotes: false, cellStart: true, closed: false, line: 1 };
+  const s = { rows: [], row: [], cell: "", inQuotes: false, cellStart: true, closed: false, line: 1, cells: 0, widest: 0 };
   for (let i = 0; i < src.length; i++) {
     if (s.inQuotes) i = stepQuoted(s, src, i);
     else if (!stepPlain(s, src, i)) return { ok: false, reason: `${INVALID} (bad quote on line ${s.line})` };
     if (src[i] === "\n") s.line++;
+    const over = overLimit(s, limits);
+    if (over) return { ok: false, reason: over };
   }
   if (s.inQuotes) return { ok: false, reason: INVALID };
   if (s.cell !== "" || s.row.length > 0) endRow(s);

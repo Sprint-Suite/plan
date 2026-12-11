@@ -60,3 +60,34 @@ test("the bad-quote line counts newlines inside quoted cells", () => {
 test("a closed quoted cell may end at CRLF or end of input", () => {
   assert.deepEqual(rowsOf('a\r\n"x"\r\n"y"'), [["a"], ["x"], ["y"]]);
 });
+
+const SMALL = { maxColumns: 3, maxCells: 6, maxCellLength: 5 };
+
+test("a row wider than the column limit is rejected", () => {
+  const r = parseCsv("a,b,c,d\n", SMALL);
+  assert.deepEqual(r, { ok: false, reason: "it has more than 3 columns" });
+});
+
+test("more cells than the limit is rejected", () => {
+  const r = parseCsv("a,b\n1,2\n3,4\n5,6\n", SMALL);
+  assert.deepEqual(r, { ok: false, reason: "it has more than 6 cells" });
+});
+
+test("a cell longer than the limit is rejected, quoted or not", () => {
+  const reason = "a cell is longer than 5 characters";
+  assert.deepEqual(parseCsv("abcdef\n", SMALL), { ok: false, reason });
+  assert.deepEqual(parseCsv('"abc,def"\n', SMALL), { ok: false, reason });
+});
+
+test("input at every limit still parses", () => {
+  assert.deepEqual(parseCsv("abcde,b,c\n1,2,3\n", SMALL), { ok: true, rows: [["abcde", "b", "c"], ["1", "2", "3"]] });
+});
+
+test("adversarial input under the default limits is rejected quickly", () => {
+  const cases = [",".repeat(5_000_000), "x".repeat(5_000_000), ("a,".repeat(1999) + "a\n").repeat(1200)];
+  for (const text of cases) {
+    const start = performance.now();
+    assert.equal(parseCsv(text).ok, false);
+    assert.ok(performance.now() - start < 5000, "rejects within a generous time budget");
+  }
+});
