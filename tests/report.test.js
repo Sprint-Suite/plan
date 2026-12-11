@@ -179,6 +179,10 @@ test("toMarkdown neutralises markup, links and line breaks in every user string"
   const safe = "\\<img src=x\\> \\[l\\](http://e.test) \\!\\[i\\](x) \\&lt; \\#h line";
   assert.ok(md.startsWith(`# ${safe}\n`), "plan title heading");
   assert.ok(md.includes(`| ${safe} | 3 |`), "story table row");
+  s = reduce(s, story("S2", evil, 2));
+  s = reduce(s, place("S2", 1));
+  s = reduce(s, link("D1", "S2", "S1"));
+  assert.ok(toMarkdown(reportModel(s)).includes(`: ${safe} (Sprint 1) needs ${safe} (Sprint 2)`), "warning list item");
 });
 
 test("toMarkdown says so explicitly when a section is empty", () => {

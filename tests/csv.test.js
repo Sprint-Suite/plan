@@ -91,3 +91,14 @@ test("adversarial input under the default limits is rejected quickly", () => {
     assert.ok(performance.now() - start < 5000, "rejects within a generous time budget");
   }
 });
+
+test("limits apply to a final row with no trailing newline", () => {
+  const limits = { maxColumns: 2, maxCells: 2, maxCellLength: 5 };
+  assert.deepEqual(parseCsv("a,b,c", limits), { ok: false, reason: "it has more than 2 columns" });
+  assert.deepEqual(parseCsv("a,b\nc", limits), { ok: false, reason: "it has more than 2 cells" });
+});
+
+test("a quoted cell's line breaks count towards its length", () => {
+  assert.deepEqual(parseCsv('"ab\ncd"\n', SMALL), { ok: true, rows: [["ab\ncd"]] });
+  assert.deepEqual(parseCsv('"ab\ncdx"\n', SMALL), { ok: false, reason: "a cell is longer than 5 characters" });
+});

@@ -76,5 +76,7 @@ export function parseCsv(text, limits = CSV_LIMITS) {
   }
   if (s.inQuotes) return { ok: false, reason: INVALID };
   if (s.cell !== "" || s.row.length > 0) endRow(s);
+  const over = overLimit(s, limits);
+  if (over) return { ok: false, reason: over };
   return { ok: true, rows: s.rows };
 }
