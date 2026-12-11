@@ -115,6 +115,11 @@ test("readBoardFile keeps the file error copy", async () => {
   assert.match(csv.error ?? "", /^That file can't be used: .*\.$/);
 });
 
+test("readBoardFile refuses a file over the size limit without reading it", async () => {
+  const file = { name: "big.csv", size: 10 * 1024 * 1024 + 1, text: () => assert.fail("must not read") };
+  assert.deepEqual(await readBoardFile(file, "2026-01-05"), { error: "That file is too large. The limit is 10 MB." });
+});
+
 test("readBoardFile reports an unreadable file", async () => {
   const file = { name: "x.csv", text: () => Promise.reject(new Error("denied")) };
   assert.deepEqual(await readBoardFile(file, "2026-01-05"), { error: "That file couldn't be read." });

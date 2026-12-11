@@ -78,18 +78,21 @@ export function fileZoneLabel(name) {
 }
 
 const UNREADABLE = "That file couldn't be read.";
+const MAX_FILE_MB = 10;
+const TOO_LARGE = `That file is too large. The limit is ${MAX_FILE_MB} MB.`;
 const NO_TICKETS = "That Jira export has no tickets to import.";
 
 /** @typedef {{ plan?: any, error?: string, summary?: string[], stale?: boolean }} BoardFileResult */
 
 /**
  * Reads a chosen board file (a Jira CSV or a downloaded board JSON).
- * @param {{ name: string, text: () => Promise<string> }} file @param {string} startDate
+ * @param {{ name: string, size?: number, text: () => Promise<string> }} file @param {string} startDate
  * @returns {Promise<BoardFileResult>}
  */
 export async function readBoardFile(file, startDate) {
   /** @type {string} */
   let text;
+  if ((file.size ?? 0) > MAX_FILE_MB * 1024 * 1024) return { error: TOO_LARGE };
   try {
     text = await file.text();
   } catch {

@@ -169,6 +169,22 @@ test("toMarkdown escapes table-breaking and formatting metacharacters in a title
   assert.ok(!md.includes(HOSTILE_TITLE), "raw title with live pipe never emitted");
 });
 
+test("toMarkdown neutralises markup, links and line breaks in every user string", () => {
+  const evil = "<img src=x> [l](http://e.test) ![i](x) &lt; #h\nline";
+  let s = createInitialState("2026-07-06");
+  s = reduce(s, { type: A.SET_PLAN_TITLE, payload: evil });
+  s = reduce(s, story("S1", evil, 3));
+  s = reduce(s, place("S1", 0));
+  const md = toMarkdown(reportModel(s));
+  const safe = "\\<img src=x\\> \\[l\\](http://e.test) \\!\\[i\\](x) \\&lt; \\#h line";
+  assert.ok(md.startsWith(`# ${safe}\n`), "plan title heading");
+  assert.ok(md.includes(`| ${safe} | 3 |`), "story table row");
+  s = reduce(s, story("S2", evil, 2));
+  s = reduce(s, place("S2", 1));
+  s = reduce(s, link("D1", "S2", "S1"));
+  assert.ok(toMarkdown(reportModel(s)).includes(`: ${safe} (Sprint 1) needs ${safe} (Sprint 2)`), "warning list item");
+});
+
 test("toMarkdown says so explicitly when a section is empty", () => {
   let s = createInitialState("2026-07-06");
   s = reduce(s, story("s1", "Tiny", 1, null));
